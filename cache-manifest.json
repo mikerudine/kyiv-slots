@@ -1,5 +1,5 @@
 {
-  "version": 18,
+  "version": 21,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -15,6 +15,10 @@
     "commute/index.html",
     "dice/game.js",
     "dice/index.html",
+    "dishwasher/draw.mjs",
+    "dishwasher/game.js",
+    "dishwasher/index.html",
+    "dishwasher/logic.mjs",
     "dogwalk/index.html",
     "dogwalk/runner.js",
     "index.html",
@@ -27,6 +31,8 @@
     "menu/assets/comic/commute.webp",
     "menu/assets/comic/dice-600.webp",
     "menu/assets/comic/dice.webp",
+    "menu/assets/comic/dishwasher-600.webp",
+    "menu/assets/comic/dishwasher.webp",
     "menu/assets/comic/laundry-600.webp",
     "menu/assets/comic/laundry.webp",
     "menu/assets/comic/merge-600.webp",

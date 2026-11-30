@@ -26,7 +26,7 @@
     try {
       var keys = [
         'menu-lang', 'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
-        'tetris-lang', 'merge-lang', 'laundry-lang', 'scooter-lang', 'dogwalk-runner-lang'
+        'tetris-lang', 'merge-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang', 'dogwalk-runner-lang'
       ];
       for (var i = 0; i < keys.length; i++) {
         var v = localStorage.getItem(keys[i]);

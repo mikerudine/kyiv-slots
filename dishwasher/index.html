@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<title>Посудомойка · One Day in Kyiv</title>
+<script data-goatcounter="https://mikerudine.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="../shared/zsu-donate.css">
+<link rel="stylesheet" href="../shared/game-nav.css">
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0c1220;color:#f1f5f9;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#wrap{
+  position:relative;
+  width:min(100vw,480px);
+  height:100dvh;max-height:100dvh;margin:0 auto;
+  padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  background:
+    radial-gradient(ellipse 80% 50% at 70% 10%,#1e3a5f55,transparent 55%),
+    linear-gradient(165deg,#152238 0%,#0c1220 55%,#101828 100%);
+  flex:0 0 auto;overflow:hidden;
+}
+canvas#rack{display:block;width:100%;height:100%;background:transparent}
+
+#hud{
+  position:absolute;inset:0;pointer-events:none;z-index:3;
+  display:flex;flex-direction:column;
+  padding:calc(56px + env(safe-area-inset-top,0px)) 10px 0;
+}
+#hudChrome{
+  display:flex;flex-direction:column;gap:4px;padding:2px 0 6px;
+  background:linear-gradient(180deg,#0c1220f5 70%,#0c122000);
+}
+#hud .top{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:28px}
+#hud .title{font-weight:800;font-size:14px;letter-spacing:.02em;text-shadow:0 1px 2px #0008}
+#hud .meta{display:flex;align-items:center;gap:6px;font-size:11px}
+#hud .btns{display:flex;gap:4px}
+#hud .stats{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 2px #0008}
+#lang,#pauseBtn,#rotBtn{
+  pointer-events:auto;border:0;border-radius:999px;background:#1e293bcc;color:#fff;
+  font-weight:800;padding:5px 9px;font-size:11px;cursor:pointer;
+}
+#pauseBtn{min-width:30px;padding:5px 8px}
+#pauseBtn.hidden{display:none}
+#rotBtn{padding:5px 12px}
+
+#timerBlock{display:none;align-items:center;gap:10px;padding:2px 2px 0}
+#timerBlock.show{display:flex}
+#timerBig{
+  font-weight:900;font-size:28px;line-height:1;letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:center;
+  text-shadow:0 1px 2px #000a;color:#f8fafc;
+}
+#timerBig.warn{color:#fbbf24}
+#timerBig.danger{color:#fb7185}
+#timerTrack{flex:1;height:8px;border-radius:999px;background:#1e293b;border:1px solid #334155;overflow:hidden}
+#timerFill{height:100%;width:100%;border-radius:999px;background:#38bdf8;transform-origin:left center;transform:scaleX(1)}
+#timerFill.warn{background:#fbbf24}
+#timerFill.danger{background:#fb7185}
+
+#runBtn{
+  pointer-events:auto;display:none;margin-top:8px;width:100%;
+  border:2px solid #111;border-radius:14px;background:#64748b;color:#fff;
+  font-weight:900;font-size:15px;letter-spacing:.02em;padding:12px 14px;
+  min-height:48px;cursor:pointer;text-shadow:0 1px 0 #0004;
+  box-shadow:0 2px 0 #0f172a;
+}
+#runBtn.show{display:block}
+#runBtn.ready{
+  background:#facc15;color:#111;text-shadow:none;
+  animation:runPulse 1.1s ease-in-out infinite;
+}
+#runBtn:active{transform:translateY(1px);box-shadow:none}
+@keyframes runPulse{
+  0%,100%{box-shadow:0 0 0 0 #facc1588,0 2px 0 #0f172a}
+  50%{box-shadow:0 0 0 8px #facc1500,0 2px 0 #0f172a}
+}
+@media (prefers-reduced-motion:reduce){
+  #runBtn.ready{animation:none}
+}
+
+#tableBar{
+  position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  z-index:4;pointer-events:none;
+  display:flex;flex-direction:column;gap:6px;
+}
+.rowLabel{font-size:11px;font-weight:700;color:#94a3b8;text-shadow:0 1px 2px #0008;padding:0 2px}
+#hands{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;pointer-events:auto;
+}
+.handCol{display:flex;flex-direction:column;gap:4px;min-width:0}
+#holdSlots{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#tableSlots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.slot{
+  min-height:64px;border-radius:12px;border:1.5px solid #334155;background:#1e293bcc;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:6px 4px;cursor:pointer;backdrop-filter:blur(6px);
+}
+.slot.empty{border-style:dashed;opacity:.55;cursor:default}
+.slot.empty.drop{opacity:.9;border-color:#fbbf24;background:#334155cc}
+.slot.sel{border-color:#38bdf8;box-shadow:0 0 0 2px #38bdf855}
+.slot.hold-tone{border-color:#475569}
+.slot.hold-tone.sel{border-color:#fbbf24;box-shadow:0 0 0 2px #fbbf2455}
+.slot .glyph{width:36px;height:36px}
+.slot .name{font-size:9px;font-weight:800;color:#cbd5e1;text-align:center;line-height:1.1}
+#hintLine{font-size:11px;color:#64748b;text-align:center;min-height:14px;text-shadow:0 1px 2px #0008}
+
+#overlay,#pauseOverlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;
+  padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));
+  text-align:center;background:#0c1220f2;
+}
+#overlay.hidden,#pauseOverlay{display:none}
+#pauseOverlay.show{display:flex;background:#0c1220f0;z-index:7;pointer-events:auto}
+#overlay h1,#pauseOverlay h1{margin:0 0 8px;font-size:1.45rem}
+#pauseOverlay h1{font-size:2rem;font-weight:900}
+#overlay p,#pauseOverlay p{margin:0 0 14px;opacity:.88;line-height:1.45;max-width:320px}
+#overlay .stats{font-size:13px;opacity:.9;margin:0 0 16px;line-height:1.5}
+#overlay button,#pauseOverlay button{
+  pointer-events:auto;border:2px solid #111;border-radius:999px;background:#facc15;color:#111;
+  font-weight:800;font-size:1.05rem;padding:12px 28px;min-height:44px;cursor:pointer;
+}
+#overlay a.game-nav-to-menu{
+  border-radius:999px;background:#e2e8f0;color:#111;border:2px solid #111;
+  font-weight:800;font-size:1.05rem;padding:12px 28px;
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="rack" width="360" height="640"></canvas>
+  <div id="hud">
+    <div id="hudChrome">
+      <div class="top">
+        <div class="title" id="tTitle">Посудомойка</div>
+        <div class="meta">
+          <div class="stats">
+            <span id="scoreLine"></span>
+          </div>
+          <div class="btns">
+            <button type="button" id="rotBtn" title="Rotate">⟳ 90°</button>
+            <button type="button" id="pauseBtn" class="hidden" title="Pause">⏸</button>
+            <button type="button" id="lang">UA</button>
+          </div>
+        </div>
+      </div>
+      <div id="timerBlock" aria-live="polite">
+        <div id="timerBig">3:00</div>
+        <div id="timerTrack"><div id="timerFill"></div></div>
+      </div>
+      <button type="button" id="runBtn" class="hidden"></button>
+    </div>
+  </div>
+  <div id="tableBar">
+    <div id="hands">
+      <div class="handCol">
+        <div class="rowLabel" id="holdLabel"></div>
+        <div id="holdSlots"></div>
+      </div>
+      <div class="handCol">
+        <div class="rowLabel" id="tableLabel"></div>
+        <div id="tableSlots"></div>
+      </div>
+    </div>
+    <div id="hintLine"></div>
+  </div>
+  <div id="overlay">
+    <div>
+      <h1 id="oTitle">Посудомойка</h1>
+      <p id="oBody"></p>
+      <div class="stats" id="oStats" hidden></div>
+      <a class="zsu-donate" data-zsu-donate hidden href="https://www.sternenkofund.org/donate" target="_blank" rel="noopener noreferrer">Підтримати ЗСУ</a>
+      <div class="game-nav-actions">
+        <button type="button" id="oBtn">Старт</button>
+        <a href="../menu/" class="game-nav-to-menu" data-game-nav-to-menu hidden>В меню</a>
+      </div>
+    </div>
+  </div>
+  <div id="pauseOverlay">
+    <div>
+      <h1 id="pauseTitle">Пауза</h1>
+      <p id="pauseBody"></p>
+    </div>
+  </div>
+</div>
+<script src="../shared/zsu-donate.js"></script>
+<script src="../shared/no-zoom.js"></script>
+<script src="../shared/game-nav.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

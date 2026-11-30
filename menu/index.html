@@ -73,9 +73,9 @@ html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
   display:grid;
   grid-template-columns:1.05fr 0.95fr;
   grid-template-areas:
-    "slots slots"
-    "dogwalk scooter"
-    "laundry dice"
+    "dogwalk dogwalk"
+    "scooter laundry"
+    "dishwasher dice"
     "commute commute"
     "coloring mines"
     "tetris merge";
@@ -152,24 +152,15 @@ a.panel .sfx{
   a.panel[data-id=merge] .sfx{font-size:12px}
 }
 
-a.panel[data-id=slots]{
-  grid-area:slots;
+a.panel[data-id=dogwalk]{
+  grid-area:dogwalk;
   --poly:polygon(0% 0%,100% 0%,100% 100%,0% 82%);
   --poly-in:polygon(1.2% 1.5%,98.8% 1.5%,98.8% 97%,1.2% 80.5%);
 }
-a.panel[data-id=slots] img{object-position:55% 45%}
-a.panel[data-id=slots] .label{right:2%;top:6%;max-width:min(70%,260px)}
-a.panel[data-id=slots] .sfx{left:4%;bottom:10%;transform:rotate(-6deg)}
-
-a.panel[data-id=dogwalk]{
-  grid-area:dogwalk;
-  --poly:polygon(0% 10%,100% 0%,100% 100%,0% 100%);
-  --poly-in:polygon(1.5% 11.5%,98.5% 1.8%,98.5% 98.2%,1.5% 98.2%);
-}
-/* Dog head lower-left — caption top-left (sky), SFX near bark */
-a.panel[data-id=dogwalk] img{object-position:42% 78%}
-a.panel[data-id=dogwalk] .label{left:4%;right:auto;top:6%;bottom:auto;transform:none}
-a.panel[data-id=dogwalk] .sfx{left:auto;right:4%;top:auto;bottom:10%;color:#ff5a3a;transform:rotate(8deg)}
+/* Hero: walk art; bandit spin lives inside the game */
+a.panel[data-id=dogwalk] img{object-position:42% 70%}
+a.panel[data-id=dogwalk] .label{right:2%;top:6%;left:auto;max-width:min(72%,280px)}
+a.panel[data-id=dogwalk] .sfx{left:4%;bottom:12%;right:auto;top:auto;color:#ff5a3a;transform:rotate(-6deg)}
 
 a.panel[data-id=scooter]{
   grid-area:scooter;
@@ -182,13 +173,22 @@ a.panel[data-id=scooter] .sfx{left:auto;right:4%;bottom:10%;transform:rotate(8de
 
 a.panel[data-id=laundry]{
   grid-area:laundry;
-  --poly:polygon(0% 0%,100% 12%,100% 100%,0% 88%);
-  --poly-in:polygon(1.5% 1.8%,98.5% 13.5%,98.5% 98.2%,1.5% 86.5%);
+  --poly:polygon(0% 10%,100% 0%,100% 100%,0% 100%);
+  --poly-in:polygon(1.5% 11.5%,98.5% 1.8%,98.5% 98.2%,1.5% 98.2%);
 }
-/* Cat mid-left — caption on washer/socks bottom-right, keep inside cell */
+/* Cat mid-left — caption on washer/socks bottom-right */
 a.panel[data-id=laundry] img{object-position:38% 42%}
 a.panel[data-id=laundry] .label{left:auto;right:6%;top:auto;bottom:8%;transform:none}
 a.panel[data-id=laundry] .sfx{left:4%;right:auto;top:8%;bottom:auto;color:#111;transform:rotate(-10deg)}
+
+a.panel[data-id=dishwasher]{
+  grid-area:dishwasher;
+  --poly:polygon(0% 0%,100% 12%,100% 100%,0% 88%);
+  --poly-in:polygon(1.5% 1.8%,98.5% 13.5%,98.5% 98.2%,1.5% 86.5%);
+}
+a.panel[data-id=dishwasher] img{object-position:48% 42%}
+a.panel[data-id=dishwasher] .label{left:auto;right:6%;top:auto;bottom:8%;transform:none;max-width:min(92%,200px)}
+a.panel[data-id=dishwasher] .sfx{left:4%;top:8%;transform:rotate(-10deg);color:#7dd3fc}
 
 a.panel[data-id=dice]{
   grid-area:dice;
@@ -255,8 +255,9 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
   a.panel .sfx{font-size:28px}
   a.panel[data-id=commute] .label{max-width:520px;font-size:20px}
   a.panel[data-id=dice] .sfx{font-size:22px}
-  a.panel[data-id=dogwalk] .label{max-width:200px}
+  a.panel[data-id=dogwalk] .label{max-width:320px}
   a.panel[data-id=laundry] .label{max-width:200px}
+  a.panel[data-id=dishwasher] .label{max-width:200px}
   a.panel[data-id=merge] .label{max-width:200px}
 }
 
@@ -282,18 +283,18 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
 <script src="../shared/no-zoom.js"></script>
 <script>
 const G=[
-  {id:'slots',h:'../',art:'slots',sfx:'ДЗВЯНЬ!',bubble:'angular',pts:'0,0 100,0 100,100 0,82',
-    ua:['Слоти','Тривога, світла нема, дощ — крути барабани'],
-    en:['Slots','Air raid, blackout, rain — spin the reels']},
-  {id:'dogwalk',h:'../dogwalk/',art:'walk',sfx:'ГРРР!',bubble:'caption',pts:'0,10 100,0 100,100 0,100',
-    ua:['Прогулянка','Вигуляй собаку вечірнім Києвом'],
-    en:['Dog walk','Walk the dog through evening Kyiv']},
+  {id:'dogwalk',h:'../dogwalk/',art:'walk',sfx:'ГРРР!',bubble:'caption',pts:'0,0 100,0 100,100 0,82',
+    ua:['Прогулянка','Крути бандит — тривога, блекаут чи дощ — і гуляй'],
+    en:['Dog walk','Spin the bandit — alert, blackout or rain — then walk']},
   {id:'scooter',h:'../scooter/',art:'scooter',sfx:'ВЖЖЖ!',bubble:'round',pts:'0,0 100,8 100,100 0,90',
     ua:['Самокат','Їдь крізь блекаути з фарою'],
     en:['Scooter','Ride through blackouts with a headlight']},
-  {id:'laundry',h:'../laundry/',art:'laundry',sfx:'МЯУ!',bubble:'caption',pts:'0,0 100,12 100,100 0,88',
+  {id:'laundry',h:'../laundry/',art:'laundry',sfx:'МЯУ!',bubble:'caption',pts:'0,10 100,0 100,100 0,100',
     ua:['Стирка','Шкарпетки за кольором у кошики, поки є світло'],
     en:['Laundry','Match socks by colour into baskets while the power lasts']},
+  {id:'dishwasher',h:'../dishwasher/',art:'dishwasher',sfx:'ДЗЕНЬ!',bubble:'caption',pts:'0,0 100,12 100,100 0,88',
+    ua:['Посудомойка','Впихай посуд у лабіринт секцій за 3 хвилини'],
+    en:['Dishwasher','Pack dishes into the section maze in 3 minutes']},
   {id:'dice',h:'../dice/',art:'dice',sfx:'ТРАХ-ТРАХ!',bubble:'angular',pts:'0,14 100,0 100,100 0,100',
     ua:['Кості світла','Вгадай, скільки годин світла сьогодні'],
     en:['Power dice','Guess how many hours of power today']},

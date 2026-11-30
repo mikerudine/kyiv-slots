@@ -51,9 +51,10 @@
       score: (d, s) => `${d | 0} м · ${s | 0}`,
       lives: (n) => `❤ ${n}`,
       overlayTitle: 'Київський бандит',
-      overlayBody: 'Крути барабани — випаде тривога, блекаут чи дощ. Ці умови діють до першого куща (1000 м). Далі — звичайний режим: усі перешкоди.',
+      overlayBody: 'Крути барабани — випаде тривога, блекаут чи дощ. Останній спін іде з тобою до першого куща (1000 м). Можна крутити ще, поки не підеш.',
       start: 'На прогулянку!',
       spin: 'Крутити!',
+      spinAgain: 'Крутити ще',
       again: 'Ще раз',
       overTitle: 'Кінець прогулянки',
       overBody: (d, s) => `Дистанція ${d | 0} м · рахунок ${s | 0}`,
@@ -84,9 +85,10 @@
       score: (d, s) => `${d | 0} m · ${s | 0}`,
       lives: (n) => `❤ ${n}`,
       overlayTitle: 'Kyiv bandit',
-      overlayBody: 'Spin the reels — alert, blackout or rain. Those conditions last until the first bush (1000 m). After that — normal mode: every obstacle.',
+      overlayBody: 'Spin the reels — alert, blackout or rain. The last spin sticks until the first bush (1000 m). You can spin again before you walk.',
       start: 'Walk!',
       spin: 'Spin!',
+      spinAgain: 'Spin again',
       again: 'Again',
       overTitle: 'Walk over',
       overBody: (d, s) => `Distance ${d | 0} m · score ${s | 0}`,
@@ -129,10 +131,16 @@
       document.getElementById('oTitle').textContent = dead ? L.overTitle : L.overlayTitle;
       document.getElementById('oBody').textContent = dead ? L.overBody(distance, score) : L.overlayBody;
       const btn = document.getElementById('oBtn');
+      const againBtn = document.getElementById('spinAgainBtn');
       if (dead) btn.textContent = L.again;
       else if (slotReady) btn.textContent = L.start;
       else btn.textContent = L.spin;
       btn.disabled = slotSpinning;
+      if (againBtn) {
+        againBtn.textContent = L.spinAgain;
+        againBtn.hidden = dead || !slotReady || running;
+        againBtn.disabled = slotSpinning;
+      }
       syncSlotMachineUI();
       if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(dead);
       if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(dead);
@@ -355,14 +363,34 @@
     refreshSlotPhaseChip();
   }
 
+  function setSpinChrome(spinning) {
+    const btn = document.getElementById('oBtn');
+    const againBtn = document.getElementById('spinAgainBtn');
+    const L = t();
+    if (spinning) {
+      btn.disabled = true;
+      btn.textContent = L.spinning;
+      if (againBtn) {
+        againBtn.hidden = false;
+        againBtn.disabled = true;
+      }
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = slotReady ? L.start : L.spin;
+    if (againBtn) {
+      againBtn.textContent = L.spinAgain;
+      againBtn.hidden = !slotReady;
+      againBtn.disabled = false;
+    }
+  }
+
   function spinSlot() {
-    if (slotSpinning || running) return;
+    if (slotSpinning || running || dead) return;
     slotSpinning = true;
     slotReady = false;
-    const btn = document.getElementById('oBtn');
     const msg = document.getElementById('slotMsg');
-    btn.disabled = true;
-    btn.textContent = t().spinning;
+    setSpinChrome(true);
     if (msg) { msg.textContent = ''; msg.className = ''; }
     const res = [0, 1, 2].map(() => (Math.random() * 3) | 0);
     [0, 1, 2].forEach((i) => {
@@ -377,8 +405,7 @@
           applySlotResult(res);
           slotSpinning = false;
           slotReady = true;
-          btn.disabled = false;
-          btn.textContent = t().start;
+          setSpinChrome(false);
           syncSlotMachineUI();
         }
       }, 700 + i * 450);
@@ -418,6 +445,8 @@
     }
     document.getElementById('overlay').classList.add('hidden');
     document.getElementById('slotMachine').hidden = true;
+    const againBtn = document.getElementById('spinAgainBtn');
+    if (againBtn) againBtn.hidden = true;
     applyLang();
     syncPauseBtn();
     refreshSlotPhaseChip();
@@ -1100,6 +1129,7 @@
       resetSlotUI();
       applyLang();
       syncSlotMachineUI();
+      setSpinChrome(false);
       if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
       if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(false);
       return;
@@ -1109,6 +1139,11 @@
       return;
     }
     beginWalk();
+  });
+
+  document.getElementById('spinAgainBtn').addEventListener('click', () => {
+    if (slotSpinning || running || dead) return;
+    spinSlot();
   });
 
   pauseBtn.addEventListener('click', (e) => {

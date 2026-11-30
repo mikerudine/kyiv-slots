@@ -30,6 +30,7 @@ canvas#game{display:block;width:100%;height:100%;image-rendering:pixelated;image
 #overlay p{margin:0 0 12px;opacity:.85;line-height:1.4;max-width:340px}
 #overlay button{pointer-events:auto;border:2px solid #111;border-radius:999px;background:#facc15;color:#111;font-weight:800;font-size:1.05rem;padding:12px 28px;min-height:44px;cursor:pointer}
 #overlay button:disabled{opacity:.5;cursor:default}
+#overlay button.slot-again{background:#e2e8f0;color:#111}
 #overlay a.game-nav-to-menu{border-radius:999px;background:#e2e8f0;color:#111;border:2px solid #111;font-weight:800;font-size:1.05rem;padding:12px 28px}
 .slot-machine{pointer-events:auto;background:linear-gradient(#b91c1c,#7f1d1d);padding:14px 16px 12px;border-radius:18px;box-shadow:0 8px 28px #000a;margin:0 auto 14px;max-width:320px}
 .slot-reels{display:flex;gap:8px;justify-content:center}
@@ -142,6 +143,7 @@ canvas#game{display:block;width:100%;height:100%;image-rendering:pixelated;image
       </div>
       <a class="zsu-donate" data-zsu-donate hidden href="https://www.sternenkofund.org/donate" target="_blank" rel="noopener noreferrer">Підтримати ЗСУ</a>
       <div class="game-nav-actions">
+        <button type="button" id="spinAgainBtn" class="slot-again" hidden>Крутити ще</button>
         <button type="button" id="oBtn">Крутити!</button>
         <a href="../menu/" class="game-nav-to-menu" data-game-nav-to-menu hidden>В меню</a>
       </div>

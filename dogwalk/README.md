@@ -18,7 +18,7 @@ Before the run, spin the **київський однорукий бандит** 
 | 💡 Світла нема | Blackouts + generators |
 | 🌧️ Дощ | Rain weather + puddles |
 
-Dogs/cats always spawn. At **1000 m** the dog dives under the first bush — slot conditions end and **normal mode** unlocks every hazard (alerts, blackouts, rain/snow, puddles, generators).
+Before the walk, the **Kyiv bandit** slot machine rolls alert / blackout / rain. You can **spin again**; only the **last** result gates the first 1000 m. Dogs/cats always spawn. At **1000 m** the dog dives under the first bush — slot conditions end and **normal mode** unlocks every hazard (alerts, blackouts, rain/snow, puddles, generators). The root `/` slots page is retired; entry is via this game / menu.
 
 **Obstacles (full mode)**
 - Puddles
