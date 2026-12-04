@@ -5,12 +5,15 @@
  * - Per-page override: <script src=".../music.js" data-track="audio/loop-2.mp3">
  * - Starts after the first user gesture (browser / WKWebView autoplay rules).
  * - On/off toggle (top-right); preference: localStorage `kyiv-music-muted`.
+ * - Fades out before in-app navigation / mute-off; fades in on start.
  * - Pauses when the tab/app is hidden; resumes if still on.
  */
 (function () {
   var STORAGE_KEY = 'kyiv-music-muted';
   var DEFAULT_VOL = 0.35;
   var DEFAULT_TRACK = 'audio/loop-1.mp3';
+  var FADE_OUT_MS = 380;
+  var FADE_IN_MS = 420;
   var LABEL = {
     ua: { on: 'муз ON', off: 'муз OFF' },
     en: { on: 'mus ON', off: 'mus OFF' },
@@ -26,6 +29,9 @@
   var muted = false;
   var lang = 'ua';
   var btn = null;
+  var fadeTimer = null;
+  var leaving = false;
+  var targetVol = DEFAULT_VOL;
 
   try {
     muted = localStorage.getItem(STORAGE_KEY) === '1';
@@ -78,8 +84,64 @@
     return scriptBase() + rel.replace(/^\//, '');
   }
 
+  function clearFade() {
+    if (fadeTimer) {
+      clearInterval(fadeTimer);
+      fadeTimer = null;
+    }
+  }
+
+  function fadeTo(vol, ms, done) {
+    clearFade();
+    var start = audio.volume;
+    var dest = Math.max(0, Math.min(1, vol));
+    if (ms <= 0 || Math.abs(start - dest) < 0.01) {
+      audio.volume = dest;
+      if (done) done();
+      return;
+    }
+    var t0 = performance.now();
+    fadeTimer = setInterval(function () {
+      var t = Math.min(1, (performance.now() - t0) / ms);
+      // ease-out
+      var e = 1 - (1 - t) * (1 - t);
+      audio.volume = start + (dest - start) * e;
+      if (t >= 1) {
+        clearFade();
+        audio.volume = dest;
+        if (done) done();
+      }
+    }, 16);
+  }
+
+  function fadeOutThen(done) {
+    if (muted || audio.paused || audio.volume <= 0.01) {
+      audio.pause();
+      if (done) done();
+      return;
+    }
+    fadeTo(0, FADE_OUT_MS, function () {
+      audio.pause();
+      audio.volume = targetVol;
+      if (done) done();
+    });
+  }
+
+  function fadeInPlay() {
+    if (!wantPlay || muted || document.hidden || leaving) return;
+    audio.volume = 0;
+    var p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.then(function () {
+        fadeTo(targetVol, FADE_IN_MS);
+      }).catch(function () {});
+    } else {
+      fadeTo(targetVol, FADE_IN_MS);
+    }
+  }
+
   function applyMute() {
-    audio.muted = muted;
+    audio.muted = false; // volume fade handles off; keep element unmuted
     if (!btn) return;
     var L = LABEL[lang] || LABEL.ua;
     var on = !muted;
@@ -90,23 +152,36 @@
   }
 
   function setMuted(on) {
-    muted = !!on;
+    var next = !!on;
+    if (next === muted) {
+      applyMute();
+      return;
+    }
+    muted = next;
     try {
       localStorage.setItem(STORAGE_KEY, muted ? '1' : '0');
     } catch (e) {}
     applyMute();
     if (muted) {
-      audio.pause();
+      wantPlay = false;
+      fadeOutThen(function () {
+        wantPlay = true;
+      });
     } else {
+      wantPlay = true;
       unlock();
-      tryPlay();
+      fadeInPlay();
     }
   }
 
   function tryPlay() {
-    if (!wantPlay || muted || document.hidden) return;
-    var p = audio.play();
-    if (p && typeof p.catch === 'function') p.catch(function () {});
+    if (!wantPlay || muted || document.hidden || leaving) return;
+    if (!audio.paused && audio.volume >= targetVol * 0.9) return;
+    if (!audio.paused) {
+      fadeTo(targetVol, FADE_IN_MS);
+      return;
+    }
+    fadeInPlay();
   }
 
   function unlock() {
@@ -125,11 +200,61 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      clearFade();
       audio.pause();
-    } else {
+      audio.volume = targetVol;
+    } else if (!leaving) {
       tryPlay();
     }
   });
+
+  function sameDocumentUrl(url) {
+    return (
+      url.pathname === location.pathname &&
+      url.search === location.search &&
+      (!url.hash || url.href === location.href)
+    );
+  }
+
+  function shouldFadeNavigate(a) {
+    if (!a || a === btn) return false;
+    if (a.getAttribute('download') != null) return false;
+    var target = (a.getAttribute('target') || '').toLowerCase();
+    if (target && target !== '_self') return false;
+    var href = a.getAttribute('href');
+    if (!href || href.charAt(0) === '#') return false;
+    if (/^(mailto:|tel:|javascript:)/i.test(href)) return false;
+    var url;
+    try {
+      url = new URL(a.href, location.href);
+    } catch (err) {
+      return false;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    if (sameDocumentUrl(url)) return false;
+    return true;
+  }
+
+  document.addEventListener(
+    'click',
+    function (e) {
+      if (leaving || e.defaultPrevented) return;
+      if (e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!shouldFadeNavigate(a)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      leaving = true;
+      wantPlay = false;
+      var href = a.href;
+      fadeOutThen(function () {
+        location.href = href;
+      });
+    },
+    true
+  );
 
   function ensureBtn() {
     if (btn && btn.isConnected) return btn;
@@ -173,11 +298,11 @@
   function init() {
     lang = detectLang();
     audio.src = resolveTrack(initialTrack());
+    audio.volume = 0;
     ensureBtn();
     applyMute();
     tryPlay();
 
-    // Stay in sync when games call setGameNavLang(lang).
     var prevNav = window.setGameNavLang;
     window.setGameNavLang = function (L) {
       if (typeof prevNav === 'function') prevNav(L);
@@ -202,9 +327,11 @@
         ? relOrUrl
         : resolveTrack(relOrUrl);
       if (audio.src === next || audio.getAttribute('src') === next) return;
-      var was = !audio.paused;
-      audio.src = next;
-      if (was || (wantPlay && !muted)) tryPlay();
+      var should = wantPlay && !muted && !leaving;
+      fadeOutThen(function () {
+        audio.src = next;
+        if (should) fadeInPlay();
+      });
     },
     play: function () {
       wantPlay = true;
@@ -212,10 +339,15 @@
     },
     pause: function () {
       wantPlay = false;
-      audio.pause();
+      fadeOutThen();
+    },
+    fadeOut: function (done) {
+      wantPlay = false;
+      fadeOutThen(done);
     },
     setVolume: function (v) {
-      audio.volume = Math.max(0, Math.min(1, Number(v) || 0));
+      targetVol = Math.max(0, Math.min(1, Number(v) || 0));
+      if (!muted && !audio.paused && !leaving) audio.volume = targetVol;
     },
   };
 

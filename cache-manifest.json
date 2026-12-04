@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
