@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 3,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -31,6 +31,9 @@
     "raycaster/raycaster.js",
     "scooter/game.js",
     "scooter/index.html",
+    "shared/audio/loop-1.mp3",
+    "shared/audio/loop-2.mp3",
+    "shared/music.js",
     "shared/zsu-donate.css",
     "shared/zsu-donate.js",
     "tetris/game.js",
