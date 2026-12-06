@@ -1,22 +1,29 @@
 /**
- * Shared background loop for all mini-games + menu.
+ * Shared background loop + audio chrome (music / SFX toggles).
  *
  * - Default track: shared/audio/loop-1.mp3.
  * - Per-page override: <script src=".../music.js" data-track="audio/loop-2.mp3">
  * - Starts after the first user gesture (browser / WKWebView autoplay rules).
- * - On/off toggle (top-right); preference: localStorage `kyiv-music-muted`.
+ * - Prefers a static header slot: [data-kyiv-music] / [data-kyiv-sfx] / [data-kyiv-chrome],
+ *   otherwise inserts a chrome cluster next to #lang, else floats top-right.
+ * - Preferences: localStorage `kyiv-music-muted`, `kyiv-sfx-muted`.
  * - Fades out before in-app navigation / mute-off; fades in on start.
  * - Pauses when the tab/app is hidden; resumes if still on.
  */
 (function () {
-  var STORAGE_KEY = 'kyiv-music-muted';
+  var MUSIC_KEY = 'kyiv-music-muted';
+  var SFX_KEY = 'kyiv-sfx-muted';
   var DEFAULT_VOL = 0.35;
   var DEFAULT_TRACK = 'audio/loop-1.mp3';
   var FADE_OUT_MS = 380;
   var FADE_IN_MS = 420;
-  var LABEL = {
+  var MUSIC_LABEL = {
     ua: { on: 'муз ON', off: 'муз OFF' },
     en: { on: 'mus ON', off: 'mus OFF' },
+  };
+  var SFX_LABEL = {
+    ua: { on: 'еф ON', off: 'еф OFF' },
+    en: { on: 'sfx ON', off: 'sfx OFF' },
   };
 
   var audio = new Audio();
@@ -26,15 +33,20 @@
 
   var unlocked = false;
   var wantPlay = true;
-  var muted = false;
+  var musicMuted = false;
+  var sfxMuted = false;
   var lang = 'ua';
-  var btn = null;
+  var musicBtn = null;
+  var sfxBtn = null;
+  var chromeEl = null;
+  var floating = false;
   var fadeTimer = null;
   var leaving = false;
   var targetVol = DEFAULT_VOL;
 
   try {
-    muted = localStorage.getItem(STORAGE_KEY) === '1';
+    musicMuted = localStorage.getItem(MUSIC_KEY) === '1';
+    sfxMuted = localStorage.getItem(SFX_KEY) === '1';
   } catch (e) {}
 
   function detectLang() {
@@ -115,7 +127,7 @@
   }
 
   function fadeOutThen(done) {
-    if (muted || audio.paused || audio.volume <= 0.01) {
+    if (musicMuted || audio.paused || audio.volume <= 0.01) {
       audio.pause();
       if (done) done();
       return;
@@ -128,7 +140,7 @@
   }
 
   function fadeInPlay() {
-    if (!wantPlay || muted || document.hidden || leaving) return;
+    if (!wantPlay || musicMuted || document.hidden || leaving) return;
     audio.volume = 0;
     var p = audio.play();
     if (p && typeof p.catch === 'function') {
@@ -140,29 +152,38 @@
     }
   }
 
-  function applyMute() {
-    audio.muted = false; // volume fade handles off; keep element unmuted
-    if (!btn) return;
-    var L = LABEL[lang] || LABEL.ua;
-    var on = !muted;
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.setAttribute('aria-label', on ? 'Music on' : 'Music off');
-    btn.classList.toggle('is-off', muted);
-    btn.textContent = on ? L.on : L.off;
+  function applyMusicBtn() {
+    if (!musicBtn) return;
+    var L = MUSIC_LABEL[lang] || MUSIC_LABEL.ua;
+    var on = !musicMuted;
+    musicBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    musicBtn.setAttribute('aria-label', on ? 'Music on' : 'Music off');
+    musicBtn.classList.toggle('is-off', musicMuted);
+    musicBtn.textContent = on ? L.on : L.off;
   }
 
-  function setMuted(on) {
+  function applySfxBtn() {
+    if (!sfxBtn) return;
+    var L = SFX_LABEL[lang] || SFX_LABEL.ua;
+    var on = !sfxMuted;
+    sfxBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    sfxBtn.setAttribute('aria-label', on ? 'Sound effects on' : 'Sound effects off');
+    sfxBtn.classList.toggle('is-off', sfxMuted);
+    sfxBtn.textContent = on ? L.on : L.off;
+  }
+
+  function setMusicMuted(on) {
     var next = !!on;
-    if (next === muted) {
-      applyMute();
+    if (next === musicMuted) {
+      applyMusicBtn();
       return;
     }
-    muted = next;
+    musicMuted = next;
     try {
-      localStorage.setItem(STORAGE_KEY, muted ? '1' : '0');
+      localStorage.setItem(MUSIC_KEY, musicMuted ? '1' : '0');
     } catch (e) {}
-    applyMute();
-    if (muted) {
+    applyMusicBtn();
+    if (musicMuted) {
       wantPlay = false;
       fadeOutThen(function () {
         wantPlay = true;
@@ -174,8 +195,21 @@
     }
   }
 
+  function setSfxMuted(on) {
+    sfxMuted = !!on;
+    try {
+      localStorage.setItem(SFX_KEY, sfxMuted ? '1' : '0');
+    } catch (e) {}
+    applySfxBtn();
+    try {
+      document.documentElement.dispatchEvent(
+        new CustomEvent('kyiv-sfx-mute', { detail: { muted: sfxMuted } })
+      );
+    } catch (e) {}
+  }
+
   function tryPlay() {
-    if (!wantPlay || muted || document.hidden || leaving) return;
+    if (!wantPlay || musicMuted || document.hidden || leaving) return;
     if (!audio.paused && audio.volume >= targetVol * 0.9) return;
     if (!audio.paused) {
       fadeTo(targetVol, FADE_IN_MS);
@@ -217,7 +251,7 @@
   }
 
   function shouldFadeNavigate(a) {
-    if (!a || a === btn) return false;
+    if (!a || a === musicBtn || a === sfxBtn) return false;
     if (a.getAttribute('download') != null) return false;
     var target = (a.getAttribute('target') || '').toLowerCase();
     if (target && target !== '_self') return false;
@@ -256,51 +290,127 @@
     true
   );
 
-  function ensureBtn() {
-    if (btn && btn.isConnected) return btn;
-    btn = document.createElement('button');
+  function ensureStyle() {
+    if (document.getElementById('kyiv-music-style')) return;
+    var style = document.createElement('style');
+    style.id = 'kyiv-music-style';
+    style.textContent =
+      '.kyiv-chrome{display:inline-flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap}' +
+      '.kyiv-chrome.is-float{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));' +
+      'right:calc(8px + env(safe-area-inset-right,0px));z-index:110}' +
+      '.kyiv-audio-btn{box-sizing:border-box;min-width:44px;min-height:44px;padding:10px 12px;margin:0;' +
+      'border:2px solid #111;border-radius:10px;background:#facc15;color:#111;' +
+      'font:800 12px/1.1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em;' +
+      'box-shadow:2px 2px 0 #111;cursor:pointer;-webkit-tap-highlight-color:transparent;' +
+      'white-space:nowrap}' +
+      '.kyiv-audio-btn.is-off{background:#cbd5e1;color:#334155}' +
+      '.kyiv-audio-btn:hover,.kyiv-audio-btn:focus-visible{background:#fde047}' +
+      '.kyiv-audio-btn.is-off:hover,.kyiv-audio-btn.is-off:focus-visible{background:#e2e8f0}' +
+      '.kyiv-audio-btn:focus-visible{outline:2px solid #fde047;outline-offset:2px}' +
+      '.kyiv-audio-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #111}' +
+      '@media (prefers-reduced-motion:reduce){.kyiv-audio-btn:active{transform:none}}' +
+      /* Compact when embedded in page headers / title strips */
+      '.kyiv-chrome:not(.is-float) .kyiv-audio-btn{min-width:40px;min-height:36px;padding:7px 10px;font-size:11px}';
+    document.head.appendChild(style);
+  }
+
+  function makeAudioBtn(kind) {
+    var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'kyiv-music-btn';
+    btn.className = 'kyiv-audio-btn kyiv-' + kind + '-btn';
+    btn.setAttribute('data-kyiv-' + kind, '');
     btn.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      setMuted(!muted);
+      if (kind === 'music') setMusicMuted(!musicMuted);
+      else setSfxMuted(!sfxMuted);
     });
-    if (!document.getElementById('kyiv-music-style')) {
-      var style = document.createElement('style');
-      style.id = 'kyiv-music-style';
-      style.textContent =
-        '.kyiv-music-btn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));' +
-        'right:calc(8px + env(safe-area-inset-right,0px));z-index:110;' +
-        'box-sizing:border-box;min-width:44px;min-height:44px;padding:10px 12px;margin:0;' +
-        'border:2px solid #111;border-radius:10px;background:#facc15;color:#111;' +
-        'font:800 12px/1.1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em;' +
-        'box-shadow:2px 2px 0 #111;cursor:pointer;-webkit-tap-highlight-color:transparent;' +
-        'white-space:nowrap}' +
-        '.kyiv-music-btn.is-off{background:#cbd5e1;color:#334155}' +
-        '.kyiv-music-btn:hover,.kyiv-music-btn:focus-visible{background:#fde047}' +
-        '.kyiv-music-btn.is-off:hover,.kyiv-music-btn.is-off:focus-visible{background:#e2e8f0}' +
-        '.kyiv-music-btn:focus-visible{outline:2px solid #fde047;outline-offset:2px}' +
-        '.kyiv-music-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #111}' +
-        '@media (prefers-reduced-motion:reduce){.kyiv-music-btn:active{transform:none}}';
-      document.head.appendChild(style);
-    }
-    document.body.appendChild(btn);
-    applyMute();
     return btn;
+  }
+
+  function mountBtn(host, btn) {
+    if (!host) return;
+    if (host.tagName === 'BUTTON') {
+      // Host itself is the intended control — transfer listeners via replace.
+      host.replaceWith(btn);
+      return;
+    }
+    host.innerHTML = '';
+    host.appendChild(btn);
+  }
+
+  function ensureChrome() {
+    ensureStyle();
+
+    var musicHost = document.querySelector('[data-kyiv-music]');
+    var sfxHost = document.querySelector('[data-kyiv-sfx]');
+    chromeEl = document.querySelector('[data-kyiv-chrome]');
+    floating = false;
+
+    if (!chromeEl && !musicHost && !sfxHost) {
+      var langBtn = document.getElementById('lang');
+      if (langBtn && langBtn.parentElement) {
+        chromeEl = document.createElement('div');
+        chromeEl.className = 'kyiv-chrome';
+        chromeEl.setAttribute('data-kyiv-chrome', '');
+        langBtn.insertAdjacentElement('afterend', chromeEl);
+      }
+    }
+
+    if (chromeEl) {
+      if (!musicHost) {
+        musicHost = document.createElement('span');
+        musicHost.setAttribute('data-kyiv-music', '');
+        chromeEl.appendChild(musicHost);
+      }
+      if (!sfxHost) {
+        sfxHost = document.createElement('span');
+        sfxHost.setAttribute('data-kyiv-sfx', '');
+        chromeEl.appendChild(sfxHost);
+      }
+    }
+
+    if (!musicHost && !sfxHost) {
+      chromeEl = document.createElement('div');
+      chromeEl.className = 'kyiv-chrome is-float';
+      chromeEl.setAttribute('data-kyiv-chrome', '');
+      musicHost = document.createElement('span');
+      musicHost.setAttribute('data-kyiv-music', '');
+      sfxHost = document.createElement('span');
+      sfxHost.setAttribute('data-kyiv-sfx', '');
+      chromeEl.appendChild(musicHost);
+      chromeEl.appendChild(sfxHost);
+      document.body.appendChild(chromeEl);
+      floating = true;
+    } else if (chromeEl) {
+      chromeEl.classList.add('kyiv-chrome');
+      chromeEl.classList.toggle('is-float', floating);
+    }
+
+    if (!musicBtn || !musicBtn.isConnected) {
+      musicBtn = makeAudioBtn('music');
+      mountBtn(musicHost, musicBtn);
+    }
+    if (!sfxBtn || !sfxBtn.isConnected) {
+      sfxBtn = makeAudioBtn('sfx');
+      mountBtn(sfxHost, sfxBtn);
+    }
+
+    applyMusicBtn();
+    applySfxBtn();
   }
 
   function setLang(next) {
     lang = next === 'en' ? 'en' : 'ua';
-    applyMute();
+    applyMusicBtn();
+    applySfxBtn();
   }
 
   function init() {
     lang = detectLang();
     audio.src = resolveTrack(initialTrack());
     audio.volume = 0;
-    ensureBtn();
-    applyMute();
+    ensureChrome();
     tryPlay();
 
     var prevNav = window.setGameNavLang;
@@ -311,15 +421,15 @@
   }
 
   window.KyivMusic = {
-    mute: setMuted,
+    mute: setMusicMuted,
     toggle: function () {
-      setMuted(!muted);
+      setMusicMuted(!musicMuted);
     },
     isMuted: function () {
-      return muted;
+      return musicMuted;
     },
     isOn: function () {
-      return !muted;
+      return !musicMuted;
     },
     setLang: setLang,
     setSrc: function (relOrUrl) {
@@ -327,7 +437,7 @@
         ? relOrUrl
         : resolveTrack(relOrUrl);
       if (audio.src === next || audio.getAttribute('src') === next) return;
-      var should = wantPlay && !muted && !leaving;
+      var should = wantPlay && !musicMuted && !leaving;
       fadeOutThen(function () {
         audio.src = next;
         if (should) fadeInPlay();
@@ -335,7 +445,7 @@
     },
     play: function () {
       wantPlay = true;
-      setMuted(false);
+      setMusicMuted(false);
     },
     pause: function () {
       wantPlay = false;
@@ -347,7 +457,25 @@
     },
     setVolume: function (v) {
       targetVol = Math.max(0, Math.min(1, Number(v) || 0));
-      if (!muted && !audio.paused && !leaving) audio.volume = targetVol;
+      if (!musicMuted && !audio.paused && !leaving) audio.volume = targetVol;
+    },
+  };
+
+  window.KyivSfx = {
+    mute: setSfxMuted,
+    toggle: function () {
+      setSfxMuted(!sfxMuted);
+    },
+    isMuted: function () {
+      return sfxMuted;
+    },
+    isOn: function () {
+      return !sfxMuted;
+    },
+    setLang: setLang,
+    /** Gate for game SFX playback: returns false when muted. */
+    allow: function () {
+      return !sfxMuted;
     },
   };
 

@@ -236,7 +236,7 @@
       case 'taxi':
         if (r < 0.25) { move = false; cost = 0; wait += 12; ev.push(['Таксі скасувало замовлення.', 'The taxi cancelled the ride.']); }
         else if (o.to === GOAL && g.at !== 'pozn' && r < 0.45) { to = 'pozn'; edge = { id: -1, bridge: null }; ride = dist(g.at, 'pozn') * m.spd; ev.push([`Таксист: «Осокорки? Це де взагалі?» Висадив на Позняках за ${o.price} грн.`, `Driver: "Osokorky? Where's that even?" Dropped you at Pozniaky for ${o.price} UAH.`]); }
-        else ev.push([`Таксі, сурдж ×${(o.e._surge || 1).toFixed(1)}: ${o.price} грн.`, `Taxi, surge ×${(o.e._surge || 1).toFixed(1)}: ${o.price} UAH.`]);
+        else ev.push([`Таксі з націнкою ×${(o.e._surge || 1).toFixed(1)}: ${o.price} грн.`, `Taxi with markup ×${(o.e._surge || 1).toFixed(1)}: ${o.price} UAH.`]);
         break;
     }
     if (move && o.kind === 'marsh' && g.rng() < 0.35) {
@@ -302,60 +302,213 @@
     ua: { title: 'Дорога на Осокорки', pause: 'Пауза', resume: 'Далі', menu: '☰ Меню', goal: 'Оболонь → Осокорки до 00:00', at: 'Ти тут:', money: 'грн',
       startT: 'Дорога на Осокорки', startB: 'Ти на Оболоні, 17:00, у кишені 500 грн. Треба на Осокорки до комендантської. Місто буде проти.', go: 'Поїхали', again: 'Ще раз',
       win: 'Доїхав! 🎉', winB: (m, mo) => `Дорога зайняла ${Math.floor(m / 60)} год ${m % 60} хв. Лишилось ${mo} грн.`, lose: 'Комендантська 🌙', loseB: (p) => `Північ застала тебе тут: ${p}. Ночуєш у друзів.`,
-      full: '📜 Читати всю подорож', min: 'хв', walkL: 'дуже довго', taxiL: (p) => `${p} грн, сурдж`, to: '→', noMoney: 'не вистачає', },
+      full: '📜 Читати всю подорож', min: 'хв', walkL: 'дуже довго', taxiL: (p) => `${p} грн, з націнкою`, to: '→', noMoney: 'не вистачає', },
     en: { title: 'Road to Osokorky', pause: 'Pause', resume: 'Resume', menu: '☰ Menu', goal: 'Obolon → Osokorky by 00:00', at: 'You are at:', money: 'UAH',
       startT: 'Road to Osokorky', startB: "You're in Obolon, 17:00, 500 UAH in your pocket. Get to Osokorky before curfew. The city will fight you.", go: "Let's go", again: 'Play again',
       win: 'You made it! 🎉', winB: (m, mo) => `The trip took ${Math.floor(m / 60)} h ${m % 60} min. ${mo} UAH left.`, lose: 'Curfew 🌙', loseB: (p) => `Midnight caught you at ${p}. Sleeping at a friend's.`,
-      full: '📜 Read the whole trip', min: 'min', walkL: 'very long', taxiL: (p) => `${p} UAH, surge`, to: '→', noMoney: "can't afford", },
+      full: '📜 Read the whole trip', min: 'min', walkL: 'very long', taxiL: (p) => `${p} UAH, with markup`, to: '→', noMoney: "can't afford", },
   };
   if (typeof document === 'undefined') return;
   let lang = localStorage.getItem('commute-lang') || 'ua';
   const $ = (id) => document.getElementById(id);
   const cv = $('map'), ctx = cv.getContext('2d');
-  const MW = 120, MH = 124; cv.width = MW; cv.height = MH;
+  const MW = 120, MH = 124, SCALE = 3;
+  cv.width = MW * SCALE; cv.height = MH * SCALE;
   let g = newGame(), paused = false, anim = null, started = false;
-  // seeded jitter so lines look hand-drawn but don't wiggle (calm)
-  let seed = 7; const sr = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const jit = {}; const J = (k) => (jit[k] ??= (sr() - 0.5) * 1.6);
-  function line(x1, y1, x2, y2, col, key) {
-    const steps = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / 2));
-    ctx.fillStyle = col;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps, x = x1 + (x2 - x1) * u + J(key + 'x' + (i >> 2)), y = y1 + (y2 - y1) * u + J(key + 'y' + (i >> 2));
-      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-    }
-  }
   const RIVER = [[72, 0], [68, 18], [62, 38], [60, 52], [61, 68], [66, 88], [70, 104], [73, 124]];
+  const MODE_COL = {
+    metro: '#38bdf8', bus: '#a78bfa', marsh: '#fb923c', tram: '#f472b6', trolley: '#c084fc',
+    stram: '#e879f9', train: '#94a3b8', scooter: '#4ade80', walk: '#e2e8f0', taxi: '#facc15', wait: '#64748b',
+  };
+  function strokePoly(pts, w, col, alpha) {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function strokeEdge(a, b, w, col, alpha) {
+    strokePoly([[N[a][0], N[a][1]], [N[b][0], N[b][1]]], w, col, alpha);
+  }
+  function nodeXY(k) { return [N[k][0], N[k][1]]; }
+  const nm = (k) => N[k][lang === 'ua' ? 2 : 3];
+  function shortName(k) {
+    const full = nm(k);
+    return full.length > 11 ? full.slice(0, 10) + '…' : full;
+  }
+  function labelAt(x, y, text, opts) {
+    const o = opts || {};
+    ctx.save();
+    ctx.font = `${o.bold ? '700' : '600'} ${o.size || 3.2}px ui-sans-serif,system-ui,sans-serif`;
+    ctx.textAlign = o.align || 'left';
+    ctx.textBaseline = 'middle';
+    const pad = 1.2;
+    const tw = ctx.measureText(text).width;
+    const ax = o.align === 'right' ? x - tw - pad * 2 : o.align === 'center' ? x - tw / 2 - pad : x;
+    const ay = y - (o.size || 3.2) / 2 - pad * 0.4;
+    ctx.fillStyle = o.bg || 'rgba(15,23,42,.82)';
+    ctx.fillRect(ax, ay, tw + pad * 2, (o.size || 3.2) + pad * 1.1);
+    ctx.fillStyle = o.col || '#f8fafc';
+    ctx.fillText(text, o.align === 'right' ? x - pad : o.align === 'center' ? x : x + pad, y);
+    ctx.restore();
+  }
   function draw(now) {
-    ctx.fillStyle = '#1a1f33'; ctx.fillRect(0, 0, MW, MH);
-    // river (thick wobbly blue)
-    for (let w = -4; w <= 4; w++) for (let i = 0; i < RIVER.length - 1; i++) line(RIVER[i][0] + w, RIVER[i][1], RIVER[i + 1][0] + w, RIVER[i + 1][1], Math.abs(w) > 3 ? '#2b4a7a' : '#22406e', 'r' + w + i);
-    for (const e of E) {
-      const A = N[e.a], B = N[e.b];
-      line(A[0], A[1], B[0], B[1], e.bridge ? (g.bridges[e.bridge].closed ? '#ef4444' : '#d6a35c') : '#475069', 'e' + e.id);
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.clearRect(0, 0, MW, MH);
+    ctx.fillStyle = '#151b2e';
+    ctx.fillRect(0, 0, MW, MH);
+
+    // Dnipro band
+    ctx.save();
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#1e3a5f';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(RIVER[0][0], RIVER[0][1]);
+    for (let i = 1; i < RIVER.length; i++) ctx.lineTo(RIVER[i][0], RIVER[i][1]);
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#2563a8';
+    ctx.stroke();
+    ctx.restore();
+
+    const active = [];
+    if (started && !g.over) {
+      for (const o of g.opts) {
+        if (o.kind === 'wait' || !o.to) continue;
+        active.push(o);
+      }
     }
-    // trail
-    for (let i = 0; i < g.trail.length - 1; i++) { const A = N[g.trail[i]], B = N[g.trail[i + 1]]; line(A[0], A[1], B[0], B[1], '#fde047', 'e' + i + g.trail[i]); }
+    const activeTo = new Set(active.map((o) => o.to));
+    const activeEdge = new Set(active.map((o) => (o.e && o.e.id != null ? o.e.id : -1)).filter((id) => id >= 0));
+
+    // base network
+    for (const e of E) {
+      const closed = e.bridge && g.bridges[e.bridge].closed;
+      const isActive = activeEdge.has(e.id);
+      if (isActive) continue; // drawn later on top
+      strokeEdge(e.a, e.b, e.bridge ? 1.35 : 0.9, closed ? '#7f1d1d' : e.bridge ? '#92703a' : '#3a4560', closed ? 0.85 : 0.55);
+    }
+
+    // trail taken
+    for (let i = 0; i < g.trail.length - 1; i++) {
+      strokeEdge(g.trail[i], g.trail[i + 1], 1.5, '#ca8a04', 0.55);
+    }
+
+    // active directions for this turn (glow + solid)
+    const pulse = 0.55 + 0.45 * Math.sin(now / 280);
+    for (const o of active) {
+      const col = MODE_COL[o.kind] || '#fde047';
+      const from = g.at, to = o.to;
+      // if offer uses a graph edge, prefer that; else straight to destination
+      if (o.e && o.e.id >= 0 && (o.e.a === from || o.e.b === from)) {
+        strokeEdge(o.e.a, o.e.b, 3.2, col, 0.22 * pulse);
+        strokeEdge(o.e.a, o.e.b, 1.7, col, 0.95);
+      } else {
+        strokeEdge(from, to, 3.2, col, 0.22 * pulse);
+        strokeEdge(from, to, 1.7, col, 0.95);
+      }
+      // arrow tip near destination
+      const A = nodeXY(from), B = nodeXY(to);
+      const dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const tipX = B[0] - ux * 3.2, tipY = B[1] - uy * 3.2;
+      ctx.save();
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(B[0] - ux * 1.1, B[1] - uy * 1.1);
+      ctx.lineTo(tipX - uy * 1.6, tipY + ux * 1.6);
+      ctx.lineTo(tipX + uy * 1.6, tipY - ux * 1.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // nodes
     for (const k in N) {
       const [x, y] = N[k];
-      ctx.fillStyle = k === GOAL ? '#4ade80' : k === HOME ? '#f472b6' : '#cbd5e1';
-      ctx.fillRect(x - 1, y - 1, 3, 3);
+      const isGoal = k === GOAL, isHome = k === HOME, isHere = k === g.at, isAct = activeTo.has(k);
+      const r = isGoal || isHome || isHere || isAct ? 2.1 : 1.25;
+      ctx.beginPath();
+      ctx.fillStyle = isGoal ? '#4ade80' : isHome ? '#f472b6' : isAct ? '#f8fafc' : '#8b9bb8';
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (isAct) {
+        ctx.beginPath();
+        ctx.strokeStyle = '#fde047';
+        ctx.globalAlpha = 0.35 + 0.45 * pulse;
+        ctx.lineWidth = 1.1;
+        ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
+
     // player
     let px = N[g.at][0], py = N[g.at][1];
     if (anim) {
       const u = Math.min(1, (now - anim.t0) / 900), e = u * u * (3 - 2 * u);
-      px = anim.x0 + (px - anim.x0) * e; py = anim.y0 + (py - anim.y0) * e;
+      px = anim.x0 + (N[g.at][0] - anim.x0) * e;
+      py = anim.y0 + (N[g.at][1] - anim.y0) * e;
       if (u >= 1) anim = null;
     }
-    const pulse = 0.6 + 0.4 * Math.sin(now / 600);
-    ctx.fillStyle = `rgba(253,224,71,${0.35 * pulse})`; ctx.fillRect(Math.round(px) - 3, Math.round(py) - 3, 7, 7);
-    ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
-    ctx.fillStyle = '#0b1020'; ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(253,224,71,${0.2 + 0.25 * pulse})`;
+    ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = '#fde047';
+    ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = '#0b1020';
+    ctx.arc(px, py, 1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // labels: home/goal always; active destinations; current if different
+    labelAt(N[HOME][0] + 3.2, N[HOME][1] - 2.2, shortName(HOME), { size: 3, col: '#fda4af', bg: 'rgba(15,23,42,.75)' });
+    labelAt(N[GOAL][0] + 3.2, N[GOAL][1] + 0.4, shortName(GOAL), { size: 3, col: '#86efac', bg: 'rgba(15,23,42,.75)' });
+    if (g.at !== HOME && g.at !== GOAL) {
+      labelAt(px + 3.4, py - 3.2, lang === 'ua' ? 'ти тут' : 'you', { size: 2.8, col: '#fde047' });
+    }
+    // active destination labels with mode emoji
+    const placed = new Set([HOME, GOAL]);
+    for (const o of active) {
+      if (placed.has(o.to)) continue;
+      placed.add(o.to);
+      const [x, y] = nodeXY(o.to);
+      const tag = (MODE[o.kind] ? MODE[o.kind].e + ' ' : '') + shortName(o.to);
+      const left = x > 70;
+      labelAt(left ? x - 3.2 : x + 3.2, y + (o.to === g.at ? 4 : 0), tag, {
+        size: 2.9,
+        col: MODE_COL[o.kind] || '#f8fafc',
+        align: left ? 'right' : 'left',
+        bg: 'rgba(15,23,42,.88)',
+        bold: true,
+      });
+    }
+
+    // tiny legend
+    ctx.save();
+    ctx.font = '600 2.6px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(lang === 'ua' ? 'жовте кільце = куди можна зараз' : 'ring = available now', 2.5, MH - 5);
+    ctx.restore();
+
     requestAnimationFrame(draw);
   }
   const hhmm = (t) => String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-  const nm = (k) => N[k][lang === 'ua' ? 2 : 3];
   function render() {
     const L = T[lang];
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';

@@ -57,13 +57,32 @@ html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
   background:#ffe566;border-bottom:5px solid #111;padding:10px 12px;
 }
 .title-strip h1{
-  margin:0;font-family:'Russo One',sans-serif;font-size:clamp(1.2rem,5.8vw,2rem);
+  margin:0;font-family:'Russo One',sans-serif;font-size:clamp(1.05rem,4.8vw,2rem);
   line-height:1.05;letter-spacing:.02em;color:#111;flex:1;min-width:0;
+}
+.title-strip .chrome{
+  display:inline-flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;
 }
 #lang{
   appearance:none;border:3px solid #111;border-radius:0;background:#fff;color:#111;
   font:400 13px/1 'Russo One',sans-serif;padding:7px 11px;cursor:pointer;flex:none;
+  box-shadow:2px 2px 0 #111;min-height:36px;
+}
+/* Shared music.js chrome embeds next to #lang — match comic header */
+.title-strip .kyiv-chrome{gap:6px}
+.title-strip .kyiv-audio-btn{
+  border:3px solid #111;border-radius:0;background:#fff;color:#111;
+  font:400 12px/1 'Russo One',sans-serif;padding:7px 9px;min-height:36px;min-width:0;
   box-shadow:2px 2px 0 #111;
+}
+.title-strip .kyiv-audio-btn.is-off{background:#cbd5e1;color:#334155}
+.title-strip .kyiv-audio-btn:hover,
+.title-strip .kyiv-audio-btn:focus-visible{background:#ffe566}
+.title-strip .kyiv-audio-btn.is-off:hover,
+.title-strip .kyiv-audio-btn.is-off:focus-visible{background:#e2e8f0}
+@media (max-width:420px){
+  .title-strip{padding:8px 8px;gap:6px}
+  #lang,.title-strip .kyiv-audio-btn{padding:6px 7px;font-size:11px}
 }
 .pick{
   margin:0;padding:6px 12px 0;font-family:Neucha,sans-serif;font-size:14px;color:#333;
@@ -271,9 +290,11 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
 <body>
 <div id="wrap">
   <div class="page">
-    <div class="title-strip">
+    <div class="title-strip" role="banner">
       <h1 id="h"></h1>
-      <button type="button" id="lang">UA</button>
+      <div class="chrome" aria-label="Controls">
+        <button type="button" id="lang">UA</button>
+      </div>
     </div>
     <p class="pick" id="sub"></p>
     <div class="spread" id="list"></div>
@@ -348,8 +369,14 @@ function render(){
     </a>`;
   }).join('');
 }
-langBtn.onclick=()=>{lang=lang==='ua'?'en':'ua';localStorage.setItem('menu-lang',lang);render();};
+function syncAudioLang(){
+  if(window.KyivMusic&&typeof KyivMusic.setLang==='function')KyivMusic.setLang(lang);
+  if(window.KyivSfx&&typeof KyivSfx.setLang==='function')KyivSfx.setLang(lang);
+  if(typeof window.setGameNavLang==='function')setGameNavLang(lang);
+}
+langBtn.onclick=()=>{lang=lang==='ua'?'en':'ua';localStorage.setItem('menu-lang',lang);render();syncAudioLang();};
 render();
+syncAudioLang();
 </script>
 </body>
 </html>
