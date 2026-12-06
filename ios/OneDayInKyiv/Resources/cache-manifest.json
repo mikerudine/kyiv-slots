@@ -1,10 +1,12 @@
 {
-  "version": 5,
+  "version": 8,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
+    "coloring/audio/air-alert.mp3",
     "commute/game.js",
     "commute/index.html",
+    "dice/audio/dice.mp3",
     "dice/game.js",
     "dice/index.html",
     "dice/memes/cherga-susidy.jpg",
@@ -17,6 +19,10 @@
     "dice/memes/svitlo-vvecheri.jpg",
     "dice/memes/tarantino-khata.jpg",
     "dice/memes/vovky-plany.jpg",
+    "dishwasher/audio/dishwash.mp3",
+    "dogwalk/audio/cat.mp3",
+    "dogwalk/audio/dog.mp3",
+    "dogwalk/audio/generator.mp3",
     "dogwalk/index.html",
     "dogwalk/runner.js",
     "findit/game.js",
@@ -25,6 +31,9 @@
     "laundry/game.js",
     "laundry/index.html",
     "menu/index.html",
+    "merge/audio/3-to-1-upgrade.mp3",
+    "minesweeper/audio/flag.mp3",
+    "minesweeper/audio/open-block.mp3",
     "minesweeper/game.js",
     "minesweeper/index.html",
     "raycaster/index.html",
@@ -37,6 +46,8 @@
     "shared/music.js",
     "shared/zsu-donate.css",
     "shared/zsu-donate.js",
+    "tetris/audio/figure-roll.mp3",
+    "tetris/audio/line-success.mp3",
     "tetris/game.js",
     "tetris/index.html"
   ]

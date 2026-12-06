@@ -60,10 +60,15 @@
     diceEls().forEach((d) => { d.classList.remove('roll'); d.classList.add('shake'); });
     shakeTimer = setInterval(() => diceEls().forEach((d) => face(d, rnd())), 140);
   }
+  const sfxDice = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/dice.mp3', { volume: 0.7 })
+    : null;
+
   async function release() {
     if (state !== 'holding') return;
     clearInterval(shakeTimer); shakeTimer = null;
     state = 'throwing'; applyLang();
+    if (window.KyivSfx) KyivSfx.play(sfxDice);
     diceEls().forEach((d) => d.classList.remove('shake'));
     const w = rnd(), b = rnd();
     rolls.push([w, b]);

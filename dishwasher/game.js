@@ -454,8 +454,13 @@ $('rotBtn').addEventListener('click', () => {
   paint();
 });
 
+const sfxWash = window.KyivSfx && KyivSfx.load
+  ? KyivSfx.load('audio/dishwash.mp3', { volume: 0.65 })
+  : null;
+
 $('runBtn').addEventListener('click', () => {
   if (!game.started || game.over || paused) return;
+  if (window.KyivSfx) KyivSfx.play(sfxWash);
   const res = finishRound(game);
   if (res.ok) showOver();
   paint();

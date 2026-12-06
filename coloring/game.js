@@ -87,6 +87,22 @@
   const $ = (id) => document.getElementById(id);
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const airAlert = (window.KyivSfx && KyivSfx.load)
+    ? KyivSfx.load('audio/air-alert.mp3', { volume: 0.7 })
+    : Object.assign(new Audio('audio/air-alert.mp3'), { preload: 'auto', volume: 0.7 });
+
+  function playAirAlert() {
+    if (window.KyivSfx) KyivSfx.play(airAlert);
+  }
+
+  function stopAirAlert() {
+    if (window.KyivSfx) KyivSfx.stop(airAlert);
+  }
+
+  document.documentElement.addEventListener('kyiv-sfx-mute', function (ev) {
+    if (ev.detail && ev.detail.muted) stopAirAlert();
+  });
+
   let lang = localStorage.getItem('coloring-lang') || 'ua';
   let mapData = null;
   let gridData = null;
@@ -283,6 +299,7 @@
   function gameOver() {
     state.over = true;
     hideNextBtn();
+    stopAirAlert();
     const { total, avg, bonus } = scoreTotals();
     overlay(
       T[lang].overT,
@@ -618,7 +635,9 @@
       b.setAttribute('aria-selected', selected === id ? 'true' : 'false');
       b.innerHTML = `<span>${id}</span><small>${lang === 'ua' ? c.nameUa : c.nameEn}</small>`;
       b.onclick = () => {
+        if (selected === id) return;
         selected = id;
+        playAirAlert();
         renderPalette();
         fullDirty = true;
         scheduleDraw();

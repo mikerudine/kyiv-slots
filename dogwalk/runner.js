@@ -172,6 +172,37 @@
   let distance = 0, score = 0, lives = START_LIVES;
   let running = false, dead = false, invuln = 0, shake = 0;
   let spawnAcc = 0, notifAcc = 0, notifRate = 6.5;
+  const sfxDog = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/dog.mp3', { volume: 0.7 })
+    : null;
+  const sfxCat = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/cat.mp3', { volume: 0.65 })
+    : null;
+  const sfxGen = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/generator.mp3', { volume: 0.45, loop: true })
+    : null;
+  let genNear = false;
+
+  function syncGeneratorSfx(near) {
+    if (!window.KyivSfx || !sfxGen) return;
+    if (near) {
+      if (!genNear && KyivSfx.allow()) {
+        try {
+          sfxGen.currentTime = 0;
+          const p = sfxGen.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) {}
+      }
+      genNear = true;
+    } else {
+      if (genNear) KyivSfx.stop(sfxGen);
+      genNear = false;
+    }
+  }
+
+  document.documentElement.addEventListener('kyiv-sfx-mute', function (ev) {
+    if (ev.detail && ev.detail.muted) syncGeneratorSfx(false);
+  });
   let bushT = 0, nextBushAt = 1000, bushSide = -1, bushOff = 0; // bush stands at the roadside by the houses // every 1000 m the dog dives under a bush: calm break
   let bushLiveBoost = 0; // extra lives granted while hidden (enter = ×2; leave removes remaining boost)
   // Slot (київський бандит): rolled flags gate hazards until the first bush at 1000 m
@@ -475,6 +506,7 @@
     if (!running || dead) return;
     paused = !!v;
     if (paused) {
+      syncGeneratorSfx(false);
       pauseOverlay.classList.add('show');
       // Keep lens splats but don't interact under pause overlay
       lensSplats.forEach((s) => { s.el.style.pointerEvents = 'none'; });
@@ -766,6 +798,7 @@
 
   function gameOver() {
     running = false; dead = true; paused = false; hidePauseUI();
+    syncGeneratorSfx(false);
     stopWeather(); clearLensSplats(); skyFx = []; syncPauseBtn();
     document.getElementById('slotPhaseChip').classList.remove('show');
     document.getElementById('overlay').classList.remove('hidden');
@@ -906,6 +939,7 @@
       hit: false,
       rush: 1,
     });
+    if (window.KyivSfx) KyivSfx.play(sfxCat);
   }
 
   function spawnObstacle() {
@@ -1912,13 +1946,20 @@
       score += dz * 0.55;
     }
 
+    let anyGenNear = false;
     for (const o of obstacles) {
       if (!hiding) o.z -= dz * (o.rush || 1);
       if (o.kind === 'cat' && !hiding) {
         o.x += o.dir * o.crossSpeed * dt;
         o.lane = laneFromX(o.x);
       }
+      if (o.kind === 'dog' && !o._sfx && o.z < 22) {
+        o._sfx = true;
+        if (window.KyivSfx) KyivSfx.play(sfxDog);
+      }
+      if (o.kind === 'generator' && o.z < 40 && o.z > Z_NEAR) anyGenNear = true;
     }
+    syncGeneratorSfx(anyGenNear && !hiding);
     if (!hiding) {
       for (const s of scenery) {
         s.z -= dz;

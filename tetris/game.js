@@ -215,6 +215,13 @@
     return true;
   }
 
+  const sfxRoll = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/figure-roll.mp3', { volume: 0.55 })
+    : null;
+  const sfxLine = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/line-success.mp3', { volume: 0.7 })
+    : null;
+
   function tryRotate() {
     if (!piece || over || paused) return false;
     const nrot = (piece.rot + 1) & 3;
@@ -222,6 +229,7 @@
       if (fits(piece.type, nrot, piece.r, piece.c + k)) {
         piece.rot = nrot;
         piece.c += k;
+        if (window.KyivSfx) KyivSfx.play(sfxRoll);
         return true;
       }
     }
@@ -265,6 +273,7 @@
       }
     }
     if (!cleared) return;
+    if (window.KyivSfx) KyivSfx.play(sfxLine);
     score += LINE_SCORE[cleared] * level;
     lines += cleared;
     level = 1 + ((lines / 10) | 0);
