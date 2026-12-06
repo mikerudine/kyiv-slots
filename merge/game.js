@@ -245,11 +245,16 @@ function hideOver() {
   if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
 }
 
+const sfxMerge = window.KyivSfx && KyivSfx.load
+  ? KyivSfx.load('audio/3-to-1-upgrade.mp3', { volume: 0.65 })
+  : null;
+
 function onCell(i) {
   if (game.over || busy) return;
   const res = place(game, i);
   if (!res.ok) return;
   const merges = (res.events || []).filter((e) => e.type === 'merge');
+  if (merges.length && window.KyivSfx) KyivSfx.play(sfxMerge);
   if (merges.length && !reduceMotion()) {
     busy = true;
     const popAt = playMergeSparks(merges);

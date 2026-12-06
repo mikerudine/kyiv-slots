@@ -477,6 +477,30 @@
     allow: function () {
       return !sfxMuted;
     },
+    /** Create a preloaded HTMLAudioElement for one-shot SFX. */
+    load: function (src, opts) {
+      var a = new Audio(src);
+      a.preload = 'auto';
+      if (opts && opts.volume != null) a.volume = opts.volume;
+      if (opts && opts.loop) a.loop = true;
+      return a;
+    },
+    /** Restart and play; no-ops when SFX muted. */
+    play: function (audio) {
+      if (!audio || sfxMuted) return;
+      try {
+        audio.currentTime = 0;
+        var p = audio.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) {}
+    },
+    stop: function (audio) {
+      if (!audio) return;
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch (e) {}
+    },
   };
 
   if (document.readyState === 'loading') {

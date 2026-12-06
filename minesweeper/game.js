@@ -414,6 +414,13 @@
     endRound('lose');
   }
 
+  const sfxFlag = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/flag.mp3', { volume: 0.55 })
+    : null;
+  const sfxOpen = window.KyivSfx && KyivSfx.load
+    ? KyivSfx.load('audio/open-block.mp3', { volume: 0.55 })
+    : null;
+
   function openAt(i) {
     if (over) return;
     const cell = cells[i];
@@ -424,6 +431,7 @@
       loseAt(i);
       return;
     }
+    if (window.KyivSfx) KyivSfx.play(sfxOpen);
     if (cell.n === 0) openFlood(i);
     else cell.open = true;
     paintAll();
@@ -436,6 +444,7 @@
     if (cell.open) return;
     cell.flag = !cell.flag;
     flags += cell.flag ? 1 : -1;
+    if (window.KyivSfx) KyivSfx.play(sfxFlag);
     paintCell(i);
     updateCounters();
   }
