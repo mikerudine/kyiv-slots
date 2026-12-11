@@ -61,7 +61,7 @@
     shakeTimer = setInterval(() => diceEls().forEach((d) => face(d, rnd())), 140);
   }
   const sfxDice = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/dice.mp3', { volume: 0.7 })
+    ? KyivSfx.load('audio/dice.mp3', { volume: 0.6 })
     : null;
 
   async function release() {
@@ -114,8 +114,13 @@
   $('guess').addEventListener('input', () => { $('guessVal').textContent = $('guess').value; });
   $('lang').addEventListener('click', () => { lang = lang === 'ua' ? 'en' : 'ua'; localStorage.setItem('dice-lang', lang); applyLang(); });
   for (const el of [$('btn'), $('dice')]) {
-    el.addEventListener('pointerdown', startHold);
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, release);
+    el.addEventListener('pointerdown', (ev) => {
+      try { el.setPointerCapture(ev.pointerId); } catch (_) {}
+      startHold(ev);
+    });
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('lostpointercapture', release);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   $('btn').addEventListener('click', onBtnClick);

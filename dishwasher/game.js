@@ -15,7 +15,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
 const T = {
   ua: {
-    title: 'Посудомойка',
+    title: 'Посудомийка',
     table: 'Черга',
     hold: 'Викладка',
     hintPick: 'Обери річ → машинка · черга/машинка → викладка',
@@ -27,7 +27,7 @@ const T = {
     levelLine: (n) => `Рівень ${n}`,
     runBtn: '▶ Запуск',
     runBtnReady: '▶ Запуск машинки',
-    startTitle: 'Посудомойка',
+    startTitle: 'Посудомийка',
     startBody: (cfg) => `Рівень ${cfg.level}: ${fmtMin(cfg.duration)}, ціль ${cfg.target} шт. Коли наб’єш ціль (або застрягнеш) — тисни «Запуск». Чергу можна паркувати на викладку.`,
     startBtn: 'Старт',
     nextBtn: 'Далі →',
@@ -356,7 +356,9 @@ function showOver() {
   overlayMode = 'over';
   const L = T[lang];
   const o = outcomeOf(game);
-  if (o.win) {
+  // Idempotent: language toggle on the over screen must not skip a level.
+  if (o.win && !game.levelAdvanced) {
+    game.levelAdvanced = true;
     level = (game.level || level) + 1;
     try { localStorage.setItem(LEVEL_KEY, String(level)); } catch (e) {}
   }
@@ -455,7 +457,7 @@ $('rotBtn').addEventListener('click', () => {
 });
 
 const sfxWash = window.KyivSfx && KyivSfx.load
-  ? KyivSfx.load('audio/dishwash.mp3', { volume: 0.65 })
+  ? KyivSfx.load('audio/dishwash.mp3', { volume: 0.4 })
   : null;
 
 $('runBtn').addEventListener('click', () => {

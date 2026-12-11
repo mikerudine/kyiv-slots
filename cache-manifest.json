@@ -1,12 +1,9 @@
 {
-  "version": 29,
+  "version": 30,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
     "coloring/audio/air-alert.mp3",
-    "coloring/build-elev.py",
-    "coloring/build-grid.py",
-    "coloring/build-highways.py",
     "coloring/elev-means.json",
     "coloring/game.js",
     "coloring/grid.json",
@@ -68,8 +65,7 @@
     "minesweeper/audio/open-block.mp3",
     "minesweeper/game.js",
     "minesweeper/index.html",
-    "raycaster/index.html",
-    "raycaster/raycaster.js",
+    "privacy/index.html",
     "scooter/game.js",
     "scooter/index.html",
     "shared/audio/loop-1.mp3",

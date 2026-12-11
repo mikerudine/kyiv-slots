@@ -216,10 +216,10 @@
   }
 
   const sfxRoll = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/figure-roll.mp3', { volume: 0.55 })
+    ? KyivSfx.load('audio/figure-roll.mp3', { volume: 0.58 })
     : null;
   const sfxLine = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/line-success.mp3', { volume: 0.7 })
+    ? KyivSfx.load('audio/line-success.mp3', { volume: 0.38 })
     : null;
 
   function tryRotate() {
@@ -524,8 +524,20 @@
     );
   }
 
-  function updateHud() {
+  let hudLang = '';
+  let hudPaused = null;
+
+  function updateHud(forceChrome) {
     const LL = L();
+    $('score').textContent = String(score);
+    $('lines').textContent = String(lines);
+    $('level').textContent = String(level);
+    if (hudPaused !== paused) {
+      hudPaused = paused;
+      $('pauseBtn').textContent = paused ? '▶' : '⏸';
+    }
+    if (!forceChrome && hudLang === lang) return;
+    hudLang = lang;
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
     document.title = LL.title + ' · One Day in Kyiv';
     $('title').textContent = LL.title;
@@ -534,9 +546,6 @@
     $('scoreLbl').textContent = LL.score;
     $('linesLbl').textContent = LL.lines;
     $('levelLbl').textContent = LL.level;
-    $('score').textContent = String(score);
-    $('lines').textContent = String(lines);
-    $('level').textContent = String(level);
     $('nextLbl').textContent = LL.next;
     $('legTitle').textContent = LL.legend;
     $('hint').textContent = LL.hint;
@@ -687,7 +696,7 @@
   boardCv.addEventListener('touchstart', (e) => { e.preventDefault(); }, { passive: false });
 
   function applyLang() {
-    updateHud();
+    updateHud(true);
     if (!$('overlay').classList.contains('hidden')) showOverlay();
     computeMetrics();
     drawNext();

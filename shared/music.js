@@ -13,7 +13,8 @@
 (function () {
   var MUSIC_KEY = 'kyiv-music-muted';
   var SFX_KEY = 'kyiv-sfx-muted';
-  var DEFAULT_VOL = 0.35;
+  /** Bed level — keep below balanced SFX (~0.35–0.55). Loops are loudnorm'd to ~-20 LUFS. */
+  var DEFAULT_VOL = 0.42;
   var DEFAULT_TRACK = 'audio/loop-1.mp3';
   var FADE_OUT_MS = 380;
   var FADE_IN_MS = 420;
@@ -54,10 +55,22 @@
     if (htmlLang.indexOf('en') === 0) return 'en';
     if (htmlLang.indexOf('uk') === 0 || htmlLang.indexOf('ua') === 0) return 'ua';
     try {
+      var path = (location.pathname || '').replace(/\\/g, '/');
+      var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu)(?:\/|$)/);
+      var pageKey = {
+        menu: 'menu-lang', dogwalk: 'dogwalk-runner-lang', scooter: 'scooter-lang',
+        laundry: 'laundry-lang', dishwasher: 'dishwasher-lang', dice: 'dice-lang',
+        commute: 'commute-lang', coloring: 'coloring-lang', minesweeper: 'minesweeper-lang',
+        tetris: 'tetris-lang', merge: 'merge-lang',
+      };
+      if (m && pageKey[m[1]]) {
+        var pageLang = localStorage.getItem(pageKey[m[1]]);
+        if (pageLang === 'en' || pageLang === 'ua') return pageLang;
+      }
       var keys = [
-        'menu-lang', 'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
+        'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
         'tetris-lang', 'merge-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang',
-        'dogwalk-runner-lang',
+        'dogwalk-runner-lang', 'menu-lang',
       ];
       for (var i = 0; i < keys.length; i++) {
         var v = localStorage.getItem(keys[i]);
@@ -349,7 +362,9 @@
 
     if (!chromeEl && !musicHost && !sfxHost) {
       var langBtn = document.getElementById('lang');
-      if (langBtn && langBtn.parentElement) {
+      // Start/pause overlays sit above the HUD — keep mute reachable via floating chrome.
+      var hasBlockingOverlay = !!(document.getElementById('overlay') || document.getElementById('pauseOverlay'));
+      if (langBtn && langBtn.parentElement && !hasBlockingOverlay) {
         chromeEl = document.createElement('div');
         chromeEl.className = 'kyiv-chrome';
         chromeEl.setAttribute('data-kyiv-chrome', '');
@@ -404,6 +419,7 @@
     lang = next === 'en' ? 'en' : 'ua';
     applyMusicBtn();
     applySfxBtn();
+    if (typeof window.setZsuDonateLang === 'function') window.setZsuDonateLang(lang);
   }
 
   function init() {

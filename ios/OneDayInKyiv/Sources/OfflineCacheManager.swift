@@ -23,7 +23,8 @@ final class OfflineCacheManager {
     }
 
     /// Overall wall-clock budget for one refresh (manifest + files).
-    private static let refreshDeadlineSeconds: TimeInterval = 45
+    /// Large enough for music loops on a middling radio; incomplete snapshots are discarded.
+    private static let refreshDeadlineSeconds: TimeInterval = 120
     /// Cap parallel downloads so a flaky radio is not flooded.
     private static let maxConcurrentDownloads = 5
 
@@ -113,7 +114,10 @@ final class OfflineCacheManager {
         let manifestData = try JSONEncoder().encode(manifest)
         try manifestData.write(to: staging.appendingPathComponent("cache-manifest.json"), options: .atomic)
 
-        guard ok > 0, fileManager.fileExists(atPath: staging.appendingPathComponent("menu/index.html").path) else {
+        // Never promote a partial snapshot — that would delete the previous good cache.
+        let menuOK = fileManager.fileExists(atPath: staging.appendingPathComponent("menu/index.html").path)
+        let complete = failures.isEmpty && menuOK && ok >= manifest.files.count
+        guard complete else {
             if hitDeadline {
                 throw CacheError.timedOut(downloaded: ok, expected: manifest.files.count)
             }

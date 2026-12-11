@@ -567,7 +567,8 @@ const pointer = { down: false, x: 0, y: 0, sr: -1, sc: -1 };
 function onDown(e) {
   e.preventDefault();
   if (!game.state.running || paused || game.state.over || busy) return;
-  const p = canvasPos(e.touches ? e.touches[0] : e);
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  const p = canvasPos(e);
   pointer.down = true; pointer.x = p.x; pointer.y = p.y;
   const bi = basketHit(p.x, p.y);
   if (bi >= 0 && game.state.baskets[bi].full) {
@@ -581,14 +582,14 @@ function onDown(e) {
 }
 function onMove(e) {
   if (!pointer.down) return;
-  const p = canvasPos(e.touches ? e.touches[0] : e);
+  const p = canvasPos(e);
   pointer.x = p.x; pointer.y = p.y;
 }
 function onUp(e) {
   if (!pointer.down) return;
   pointer.down = false;
   if (!game.state.running || paused || game.state.over || busy) return;
-  const p = canvasPos(e.changedTouches ? e.changedTouches[0] : e);
+  const p = canvasPos(e);
   if (pointer.sr >= 0) {
     const dx = p.x - (BOARD_X + pointer.sc * CELL + CELL / 2);
     const dy = p.y - (BOARD_Y + pointer.sr * CELL + CELL / 2);

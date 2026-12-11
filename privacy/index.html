@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Privacy Policy — One Day in Kyiv / Один день у Києві">
+<link rel="icon" href="data:,">
+<title>Privacy Policy · One Day in Kyiv</title>
+<style>
+@font-face{
+  font-family:'Russo One';font-style:normal;font-weight:400;font-display:swap;
+  src:url('../menu/fonts/russo-one-cyrillic.woff2') format('woff2');
+  unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face{
+  font-family:'Russo One';font-style:normal;font-weight:400;font-display:swap;
+  src:url('../menu/fonts/russo-one-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:'Neucha';font-style:normal;font-weight:400;font-display:swap;
+  src:url('../menu/fonts/neucha-cyrillic.woff2') format('woff2');
+  unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face{
+  font-family:'Neucha';font-style:normal;font-weight:400;font-display:swap;
+  src:url('../menu/fonts/neucha-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+:root{
+  --ink:#111;
+  --paper:#f7f4ec;
+  --panel:#fffdf8;
+  --line:#1a2340;
+  --accent:#facc15;
+  --muted:#5b6478;
+  --sky:#141c2c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--sky);color:var(--ink)}
+body{
+  font:400 17px/1.55 Neucha,Georgia,serif;
+  padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(28px + env(safe-area-inset-bottom,0px));
+}
+.wrap{max-width:720px;margin:0 auto}
+.bar{
+  display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+  margin-bottom:14px;
+}
+.back{
+  display:inline-block;padding:8px 12px;border:2px solid #111;background:var(--accent);
+  color:#111;text-decoration:none;font-weight:700;box-shadow:3px 3px 0 #111;
+}
+.back:hover{transform:translate(1px,1px);box-shadow:2px 2px 0 #111}
+.lang{
+  border:2px solid #111;background:#e2e8f0;color:#111;font:700 13px Neucha,sans-serif;
+  padding:8px 12px;min-height:40px;cursor:pointer;box-shadow:2px 2px 0 #111;
+}
+.sheet{
+  background:var(--panel);
+  border:7px solid #111;
+  background-image:radial-gradient(#0000000d 1px,transparent 1.2px);
+  background-size:6px 6px;
+  padding:22px 18px 28px;
+  box-shadow:8px 8px 0 #0b1020;
+}
+h1{
+  margin:0 0 6px;font:400 clamp(1.6rem,5vw,2.2rem)/1.1 'Russo One',sans-serif;
+  letter-spacing:.02em;
+}
+.updated{margin:0 0 18px;color:var(--muted);font-size:14px}
+h2{
+  margin:22px 0 8px;font:400 1.15rem/1.2 'Russo One',sans-serif;
+  border-top:3px solid #111;padding-top:14px;
+}
+h2:first-of-type{border-top:0;padding-top:0;margin-top:12px}
+p,li{margin:0 0 10px}
+ul{margin:0 0 12px;padding-left:1.2em}
+a{color:#1d4ed8}
+.note{
+  margin-top:22px;padding:12px 14px;border:2px dashed #111;background:#fff7cc;
+  font-size:15px;
+}
+[data-lang="en"] [data-ua],
+[data-lang="ua"] [data-en]{display:none}
+[data-lang="ua"] [data-ua],
+[data-lang="en"] [data-en]{display:contents}
+</style>
+</head>
+<body data-lang="ua">
+<div class="wrap">
+  <div class="bar">
+    <a class="back" href="../menu/"><span data-ua>← До меню</span><span data-en>← To menu</span></a>
+    <button type="button" class="lang" id="lang" aria-label="Language">EN</button>
+  </div>
+  <article class="sheet">
+    <h1>
+      <span data-ua>Політика конфіденційності</span>
+      <span data-en>Privacy Policy</span>
+    </h1>
+    <p class="updated">
+      <span data-ua>Останнє оновлення: 11 грудня 2026</span>
+      <span data-en>Last updated: 11 December 2026</span>
+    </p>
+
+    <p>
+      <span data-ua>Ця політика стосується застосунку <strong>One Day in Kyiv</strong> («Один день у Києві») для iOS та вебверсії міні-ігор на GitHub Pages. Оператор: розробник застосунку (контакт нижче).</span>
+      <span data-en>This policy covers the <strong>One Day in Kyiv</strong> iOS app and the GitHub Pages web version of the mini-games. Operator: the app developer (contact below).</span>
+    </p>
+
+    <h2><span data-ua>Коротко</span><span data-en>In short</span></h2>
+    <ul>
+      <li><span data-ua>Ми <strong>не збираємо</strong> персональні дані.</span><span data-en>We <strong>do not collect</strong> personal data.</span></li>
+      <li><span data-ua>Немає акаунтів, аналітики, реклами чи трекерів.</span><span data-en>No accounts, analytics, ads, or trackers.</span></li>
+      <li><span data-ua>Налаштування й прогрес зберігаються <strong>лише на вашому пристрої</strong>.</span><span data-en>Settings and progress stay <strong>only on your device</strong>.</span></li>
+    </ul>
+
+    <h2><span data-ua>Які дані обробляються</span><span data-en>What data is processed</span></h2>
+    <p>
+      <span data-ua>Застосунок може зберігати локально (на пристрої) такі речі:</span>
+      <span data-en>The app may store the following locally on your device:</span>
+    </p>
+    <ul>
+      <li><span data-ua>мовні налаштування та вимкнення музики / звукових ефектів;</span><span data-en>language preference and music / sound-effect mute state;</span></li>
+      <li><span data-ua>ігровий прогрес (наприклад, рівень або рекорд у окремих міні-іграх);</span><span data-en>game progress (for example level or high score in some mini-games);</span></li>
+      <li><span data-ua>офлайн-копію файлів ігор для гри без мережі (кеш на пристрої).</span><span data-en>an offline copy of game files for play without a network (on-device cache).</span></li>
+    </ul>
+    <p>
+      <span data-ua>Ці дані <strong>не надсилаються</strong> нам на сервер і не передаються третім сторонам.</span>
+      <span data-en>This data is <strong>not sent</strong> to our servers and is not shared with third parties.</span>
+    </p>
+
+    <h2><span data-ua>Мережа</span><span data-en>Network</span></h2>
+    <p>
+      <span data-ua>Онлайн застосунок може завантажувати ігрові файли з нашого сайту на GitHub Pages (<code>mikerudine.github.io/kyiv-slots</code>), щоб оновити контент і офлайн-кеш. Це звичайні запити до статичних файлів гри, без ідентифікації користувача з нашого боку.</span>
+      <span data-en>While online, the app may download game files from our GitHub Pages site (<code>mikerudine.github.io/kyiv-slots</code>) to refresh content and the offline cache. These are ordinary requests for static game assets; we do not identify you through them.</span>
+    </p>
+    <p>
+      <span data-ua>Хостинг GitHub Pages може вести технічні журнали на стороні GitHub (IP, час запиту тощо) згідно з їхньою політикою — ми ці журнали не контролюємо і не використовуємо для профілювання.</span>
+      <span data-en>GitHub Pages hosting may keep technical logs on GitHub’s side (IP, request time, etc.) under GitHub’s own policy — we do not control those logs and do not use them for profiling.</span>
+    </p>
+
+    <h2><span data-ua>Донати / зовнішні посилання</span><span data-en>Donations / external links</span></h2>
+    <p>
+      <span data-ua>Кнопка підтримки ЗСУ відкриває зовнішній сайт благодійного збору в системному браузері Safari. Ми не обробляємо платежі й не отримуємо дані з тієї сторінки. На зовнішньому сайті діє його власна політика конфіденційності.</span>
+      <span data-en>The AFU support button opens an external charity donation page in the system Safari browser. We do not process payments and do not receive data from that page. The external site has its own privacy policy.</span>
+    </p>
+
+    <h2><span data-ua>Діти</span><span data-en>Children</span></h2>
+    <p>
+      <span data-ua>Застосунок не призначений для збору даних дітей. Ми свідомо не збираємо персональну інформацію від будь-кого, зокрема від дітей.</span>
+      <span data-en>The app is not designed to collect children’s data. We do not knowingly collect personal information from anyone, including children.</span>
+    </p>
+
+    <h2><span data-ua>Зміни</span><span data-en>Changes</span></h2>
+    <p>
+      <span data-ua>Якщо політика зміниться, ми оновимо цю сторінку й дату «Останнє оновлення». Для суттєвих змін у застосунку може з’явитися нова версія в App Store.</span>
+      <span data-en>If this policy changes, we will update this page and the “Last updated” date. Material changes in the app may ship as a new App Store version.</span>
+    </p>
+
+    <h2><span data-ua>Контакт</span><span data-en>Contact</span></h2>
+    <p>
+      <span data-ua>Питання щодо конфіденційності: через GitHub — <a href="https://github.com/mikerudine">github.com/mikerudine</a>.</span>
+      <span data-en>Privacy questions: via GitHub — <a href="https://github.com/mikerudine">github.com/mikerudine</a>.</span>
+    </p>
+
+    <p class="note">
+      <span data-ua>App Store Connect → Privacy Policy URL:<br><code>https://mikerudine.github.io/kyiv-slots/privacy/</code></span>
+      <span data-en>App Store Connect → Privacy Policy URL:<br><code>https://mikerudine.github.io/kyiv-slots/privacy/</code></span>
+    </p>
+  </article>
+</div>
+<script>
+(function () {
+  var root = document.body;
+  var btn = document.getElementById('lang');
+  var lang = localStorage.getItem('privacy-lang') || localStorage.getItem('menu-lang') || 'ua';
+  function apply() {
+    root.setAttribute('data-lang', lang === 'en' ? 'en' : 'ua');
+    document.documentElement.lang = lang === 'en' ? 'en' : 'uk';
+    btn.textContent = lang === 'en' ? 'UA' : 'EN';
+  }
+  btn.addEventListener('click', function () {
+    lang = lang === 'en' ? 'ua' : 'en';
+    try { localStorage.setItem('privacy-lang', lang); } catch (e) {}
+    apply();
+  });
+  apply();
+})();
+</script>
+</body>
+</html>
