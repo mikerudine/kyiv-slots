@@ -1,16 +1,12 @@
-import SafariServices
 import UIKit
 
 enum SafariOpener {
-    /// Opens http(s) links outside the game origin in Safari / SFSafariViewController.
-    /// Never used for In-App Purchase — donate stays a normal web page.
+    /// Opens http(s) links in the system Safari app (not an in-app browser).
+    /// Required for charity / donate links under App Store Guideline 3.2.2.
     static func open(_ url: URL, from presenter: UIViewController) {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             return
         }
-        let safari = SFSafariViewController(url: url)
-        safari.preferredControlTintColor = UIColor(red: 0.992, green: 0.878, blue: 0.278, alpha: 1) // #fde047
-        safari.dismissButtonStyle = .done
-        presenter.present(safari, animated: !UIAccessibility.isReduceMotionEnabled)
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
     }
 }

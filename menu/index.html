@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>Меню · One Day in Kyiv</title>
-<script data-goatcounter="https://mikerudine.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
 <style>
 @font-face{
   font-family:'Russo One';font-style:normal;font-weight:400;font-display:swap;
@@ -280,8 +278,6 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
   a.panel[data-id=merge] .label{max-width:200px}
 }
 
-.arch{display:block;text-align:center;margin-top:12px;color:#8fa0b8;font:400 13px Neucha,sans-serif;text-decoration:none}
-
 @media (prefers-reduced-motion:reduce){
   a.panel,a.panel:hover,a.panel:active{transition:none;transform:none}
 }
@@ -299,7 +295,6 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
     <p class="pick" id="sub"></p>
     <div class="spread" id="list"></div>
   </div>
-  <a class="arch" id="arch" href="../raycaster/"></a>
 </div>
 <script src="../shared/no-zoom.js"></script>
 <script src="../shared/music.js"></script>
@@ -315,7 +310,7 @@ const G=[
     ua:['Стирка','Шкарпетки за кольором у кошики, поки є світло'],
     en:['Laundry','Match socks by colour into baskets while the power lasts']},
   {id:'dishwasher',h:'../dishwasher/',art:'dishwasher',sfx:'ДЗЕНЬ!',bubble:'caption',pts:'0,0 100,12 100,100 0,88',
-    ua:['Посудомойка','Впихай посуд у лабіринт секцій за 3 хвилини'],
+    ua:['Посудомийка','Впихай посуд у лабіринт секцій за 3 хвилини'],
     en:['Dishwasher','Pack dishes into the section maze in 3 minutes']},
   {id:'dice',h:'../dice/',art:'dice',sfx:'ТРАХ-ТРАХ!',bubble:'angular',pts:'0,14 100,0 100,100 0,100',
     ua:['Кості світла','Вгадай, скільки годин світла сьогодні'],
@@ -324,8 +319,8 @@ const G=[
     ua:['Дорога на Осокорки','Доїдь з Оболоні до комендантської'],
     en:['Road to Osokorky','Cross Kyiv before curfew']},
   {id:'coloring',h:'../coloring/',art:'coloring',sfx:'ШВИДШЕ!',bubble:'caption',pts:'0,0 100,8 88,100 0,100',
-    ua:['Розфарбуй тривоги','Карта тривог: встигни за 20 секунд'],
-    en:['Colour the alerts','Alert map: finish before the change']},
+    ua:['Розфарбуй тривоги','Карта тривог: встигни за 2 хвилини'],
+    en:['Colour the alerts','Alert map: finish within 2 minutes']},
   {id:'minesweeper',h:'../minesweeper/',art:'schedule',sfx:'БУМ!',bubble:'round',pts:'8,0 100,0 100,100 0,90',
     ua:['Графік світла','Сапер: світло й темрява по годинах і чергах'],
     en:['Power schedule','Minesweeper: light and darkness by hour and queue']},
@@ -337,8 +332,8 @@ const G=[
     en:['Stack the kilowatts','Merge batteries up to the CHP, trap blackouts']},
 ];
 const T={
-  ua:{h:'Один день у Києві',sub:'Обери гру!',arch:'Архів: raycaster-прототип'},
-  en:{h:'One Day in Kyiv',sub:'Pick a game!',arch:'Archive: raycaster prototype'}
+  ua:{h:'Один день у Києві',sub:'Обери гру!'},
+  en:{h:'One Day in Kyiv',sub:'Pick a game!'}
 };
 let lang=localStorage.getItem('menu-lang')||'ua';
 const list=document.getElementById('list');
@@ -349,7 +344,6 @@ function render(){
   document.documentElement.lang=lang==='ua'?'uk':'en';
   h.textContent=L.h;
   sub.textContent=L.sub;
-  arch.textContent=L.arch;
   langBtn.textContent=lang.toUpperCase();
   list.innerHTML=G.map(g=>{
     const art=`assets/comic/${g.art}.webp`;

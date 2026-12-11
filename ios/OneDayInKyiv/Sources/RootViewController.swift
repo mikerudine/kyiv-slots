@@ -30,13 +30,14 @@ final class RootViewController: UIViewController {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.setURLSchemeHandler(CacheSchemeHandler(), forURLScheme: AppConfig.cacheScheme)
-        config.userContentController.addUserScript(Self.shellBridgeScript)
 
         webView = WKWebView(frame: .zero, configuration: config)
         super.init(nibName: nil, bundle: nil)
 
         messageProxy.owner = self
         webView.configuration.userContentController.add(messageProxy, name: "openExternal")
+        webView.configuration.userContentController.add(messageProxy, name: "persistStorage")
+        installUserScripts()
     }
 
     @available(*, unavailable)
@@ -46,6 +47,7 @@ final class RootViewController: UIViewController {
         pathMonitor.cancel()
         cancelLiveLoadSafetyNet()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "openExternal")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "persistStorage")
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -60,7 +62,8 @@ final class RootViewController: UIViewController {
         webView.scrollView.bounces = true
         webView.isOpaque = false
         webView.backgroundColor = .clear
-        webView.allowsBackForwardNavigationGestures = true
+        // Edge-swipe history fights lane swipes and skips in-page music fade.
+        webView.allowsBackForwardNavigationGestures = false
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
 
@@ -190,6 +193,7 @@ final class RootViewController: UIViewController {
         servingFromCache = false
         liveLoadGeneration += 1
         liveLoadSettled = false
+        installUserScripts()
         webView.load(URLRequest(
             url: AppConfig.liveMenuURL,
             cachePolicy: .reloadIgnoringLocalCacheData,
@@ -206,6 +210,7 @@ final class RootViewController: UIViewController {
         } else {
             setStatus("Offline · cached games", visible: true)
         }
+        installUserScripts()
         webView.load(URLRequest(url: AppConfig.offlineMenuURL))
     }
 
@@ -277,10 +282,92 @@ final class RootViewController: UIViewController {
             } catch (e) {}
             return false;
           };
+          try {
+            var proto = Storage.prototype;
+            if (!proto.__kyivPatched) {
+              proto.__kyivPatched = true;
+              var rawSet = proto.setItem;
+              var rawRemove = proto.removeItem;
+              proto.setItem = function (key, value) {
+                rawSet.call(this, key, value);
+                try {
+                  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.persistStorage) {
+                    window.webkit.messageHandlers.persistStorage.postMessage({ op: 'set', key: String(key), value: String(value) });
+                  }
+                } catch (e) {}
+              };
+              proto.removeItem = function (key) {
+                rawRemove.call(this, key);
+                try {
+                  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.persistStorage) {
+                    window.webkit.messageHandlers.persistStorage.postMessage({ op: 'remove', key: String(key) });
+                  }
+                } catch (e) {}
+              };
+            }
+          } catch (e) {}
         })();
         """
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false)
     }()
+
+    /// Keys mirrored into UserDefaults so mute / lang / scores survive live ↔ cache origin switches.
+    private static let mirroredStorageKeys: [String] = [
+        "kyiv-music-muted", "kyiv-sfx-muted", "menu-lang",
+        "commute-lang", "dice-lang", "coloring-lang", "minesweeper-lang", "minesweeper-mode",
+        "tetris-lang", "merge-lang", "laundry-lang", "dishwasher-lang", "scooter-lang",
+        "dogwalk-runner-lang", "dishwasher-level", "merge-best-kw",
+    ]
+
+    static func defaultsKey(for storageKey: String) -> String {
+        "kyiv.web.\(storageKey)"
+    }
+
+    func persistWebStorage(op: String, key: String, value: String?) {
+        guard Self.mirroredStorageKeys.contains(key) else { return }
+        let udKey = Self.defaultsKey(for: key)
+        if op == "remove" {
+            UserDefaults.standard.removeObject(forKey: udKey)
+        } else if let value {
+            UserDefaults.standard.set(value, forKey: udKey)
+        }
+    }
+
+    /// Rebuild document-start scripts so prefs hydrate before page JS reads localStorage.
+    func installUserScripts() {
+        let uc = webView.configuration.userContentController
+        uc.removeAllUserScripts()
+        uc.addUserScript(Self.shellBridgeScript)
+        uc.addUserScript(Self.makeHydrateScript())
+    }
+
+    private static func makeHydrateScript() -> WKUserScript {
+        let defaults = UserDefaults.standard
+        var pairs: [String: String] = [:]
+        for key in mirroredStorageKeys {
+            if let value = defaults.string(forKey: defaultsKey(for: key)) {
+                pairs[key] = value
+            }
+        }
+        let json: String
+        if let data = try? JSONSerialization.data(withJSONObject: pairs, options: []),
+           let s = String(data: data, encoding: .utf8) {
+            json = s
+        } else {
+            json = "{}"
+        }
+        let source = """
+        (function () {
+          var data = \(json);
+          try {
+            Object.keys(data).forEach(function (k) {
+              if (data[k] != null) localStorage.setItem(k, data[k]);
+            });
+          } catch (e) {}
+        })();
+        """
+        return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
 }
 
 // MARK: - WKNavigationDelegate
@@ -302,6 +389,10 @@ extension RootViewController: WKNavigationDelegate {
         }
 
         if isInternalURL(url) {
+            // Fresh hydrate script for the upcoming document (live ↔ cache / in-app nav).
+            if navigationAction.targetFrame?.isMainFrame != false {
+                installUserScripts()
+            }
             decisionHandler(.allow)
             return
         }
@@ -378,16 +469,25 @@ final class ShellMessageProxy: NSObject, WKScriptMessageHandler {
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        guard message.name == "openExternal" else { return }
-        let href: String?
-        if let s = message.body as? String {
-            href = s
-        } else if let dict = message.body as? [String: Any] {
-            href = dict["href"] as? String
-        } else {
-            href = nil
+        guard let owner else { return }
+        if message.name == "openExternal" {
+            let href: String?
+            if let s = message.body as? String {
+                href = s
+            } else if let dict = message.body as? [String: Any] {
+                href = dict["href"] as? String
+            } else {
+                href = nil
+            }
+            guard let href, let url = URL(string: href) else { return }
+            owner.openExternal(url)
+            return
         }
-        guard let href, let url = URL(string: href), let owner else { return }
-        owner.openExternal(url)
+        if message.name == "persistStorage", let dict = message.body as? [String: Any] {
+            let op = dict["op"] as? String ?? "set"
+            guard let key = dict["key"] as? String else { return }
+            let value = dict["value"] as? String
+            owner.persistWebStorage(op: op, key: key, value: value)
+        }
     }
 }

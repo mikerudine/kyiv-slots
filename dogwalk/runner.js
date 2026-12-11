@@ -173,13 +173,13 @@
   let running = false, dead = false, invuln = 0, shake = 0;
   let spawnAcc = 0, notifAcc = 0, notifRate = 6.5;
   const sfxDog = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/dog.mp3', { volume: 0.7 })
+    ? KyivSfx.load('audio/dog.mp3', { volume: 0.55 })
     : null;
   const sfxCat = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/cat.mp3', { volume: 0.65 })
+    ? KyivSfx.load('audio/cat.mp3', { volume: 0.32 })
     : null;
   const sfxGen = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/generator.mp3', { volume: 0.45, loop: true })
+    ? KyivSfx.load('audio/generator.mp3', { volume: 0.38, loop: true })
     : null;
   let genNear = false;
 

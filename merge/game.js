@@ -147,8 +147,9 @@ function paint(opts = {}) {
   $('nextName').textContent = L.names[game.next] || '';
   $('holdName').textContent = game.hold === KIND.EMPTY ? L.holdEmpty : (L.names[game.hold] || '');
   const score = (typeof game.score === 'number' && Number.isFinite(game.score)) ? game.score : 0;
-  $('scoreVal').innerHTML = `${score}<span>кВт</span>`;
-  $('bestVal').textContent = `${best} кВт`;
+  const unit = lang === 'en' ? 'kW' : 'кВт';
+  $('scoreVal').innerHTML = `${score}<span>${unit}</span>`;
+  $('bestVal').textContent = `${best} ${unit}`;
 }
 
 function cellCenterInShell(i) {
@@ -233,7 +234,8 @@ function showOver(animate) {
   // Coerce so a bad test hook / NaN never paints "undefined кВт"
   if (typeof game.score !== 'number' || !Number.isFinite(game.score)) game.score = 0;
   best = writeBest(localStorage, BEST_KEY, game.score);
-  $('overScore').innerHTML = `${game.score}<small>кВт</small>`;
+  const unit = lang === 'en' ? 'kW' : 'кВт';
+  $('overScore').innerHTML = `${game.score}<small>${unit}</small>`;
   $('overBest').textContent = L.overBest(best);
   $('overlay').classList.remove('hidden');
   if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(true);
@@ -246,7 +248,7 @@ function hideOver() {
 }
 
 const sfxMerge = window.KyivSfx && KyivSfx.load
-  ? KyivSfx.load('audio/3-to-1-upgrade.mp3', { volume: 0.65 })
+  ? KyivSfx.load('audio/3-to-1-upgrade.mp3', { volume: 0.42 })
   : null;
 
 function onCell(i) {

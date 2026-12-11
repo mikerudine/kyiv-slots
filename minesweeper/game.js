@@ -415,10 +415,10 @@
   }
 
   const sfxFlag = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/flag.mp3', { volume: 0.55 })
+    ? KyivSfx.load('audio/flag.mp3', { volume: 0.22 })
     : null;
   const sfxOpen = window.KyivSfx && KyivSfx.load
-    ? KyivSfx.load('audio/open-block.mp3', { volume: 0.55 })
+    ? KyivSfx.load('audio/open-block.mp3', { volume: 0.58 })
     : null;
 
   function openAt(i) {
@@ -452,6 +452,10 @@
   let pressTimer = null;
   let longFired = false;
   let pressIndex = -1;
+  let pressStartX = 0;
+  let pressStartY = 0;
+  let pressMoved = false;
+  const PRESS_MOVE_PX = 12;
 
   function clearPress() {
     if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
@@ -461,18 +465,34 @@
     if (over) return;
     if (e.pointerType === 'mouse' && e.button === 2) return;
     longFired = false;
+    pressMoved = false;
     pressIndex = i;
+    pressStartX = e.clientX;
+    pressStartY = e.clientY;
     clearPress();
     pressTimer = setTimeout(() => {
+      if (pressMoved) return;
       longFired = true;
       toggleFlag(i);
       if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
     }, 420);
   }
 
+  function onPointerMove(e) {
+    if (pressIndex < 0 || pressMoved) return;
+    const dx = e.clientX - pressStartX;
+    const dy = e.clientY - pressStartY;
+    if (dx * dx + dy * dy >= PRESS_MOVE_PX * PRESS_MOVE_PX) {
+      pressMoved = true;
+      clearPress();
+      pressIndex = -1;
+    }
+  }
+
   function onPointerUp(e, i) {
     clearPress();
     if (over) return;
+    if (pressMoved) { pressMoved = false; longFired = false; pressIndex = -1; return; }
     if (longFired) { longFired = false; return; }
     if (pressIndex !== i) return;
     if (flagMode) toggleFlag(i);
@@ -482,6 +502,7 @@
   function onPointerCancel() {
     clearPress();
     longFired = false;
+    pressMoved = false;
     pressIndex = -1;
   }
 
@@ -491,10 +512,10 @@
       const i = idx(r, c);
       el.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        e.preventDefault();
-        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        // No setPointerCapture — hard boards must stay scrollable inside #boardWrap.
         onPointerDown(e, i);
       });
+      el.addEventListener('pointermove', onPointerMove);
       el.addEventListener('pointerup', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         onPointerUp(e, i);

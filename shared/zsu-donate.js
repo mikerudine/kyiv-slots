@@ -6,9 +6,18 @@
  */
 (function () {
   var ZSU_DONATE_URL = 'https://www.sternenkofund.org/donate';
-  var ZSU_DONATE_LABEL = 'Підтримати ЗСУ';
+  var LABELS = {
+    ua: 'Підтримати ЗСУ',
+    en: 'Support the AFU',
+  };
 
   window.ZSU_DONATE_URL = ZSU_DONATE_URL;
+
+  var lang = 'ua';
+
+  function labelFor(l) {
+    return LABELS[l === 'en' ? 'en' : 'ua'];
+  }
 
   function openDonateExternally(href) {
     // iOS shell injects KYIV_OPEN_EXTERNAL / webkit messageHandlers.openExternal.
@@ -26,7 +35,7 @@
       a.href = ZSU_DONATE_URL;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      if (!a.textContent.trim()) a.textContent = ZSU_DONATE_LABEL;
+      a.textContent = labelFor(lang);
       if (a.dataset.zsuShellBound === '1') return;
       a.dataset.zsuShellBound = '1';
       a.addEventListener('click', function (ev) {
@@ -36,6 +45,11 @@
       });
     });
   }
+
+  window.setZsuDonateLang = function (next) {
+    lang = next === 'en' ? 'en' : 'ua';
+    patchLinks(document);
+  };
 
   /**
    * Show or hide donate banners under `root` (defaults to document).

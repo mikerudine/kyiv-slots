@@ -9,6 +9,21 @@
   var LABEL = { ua: '≡ Меню', en: '≡ Menu' };
   var TO_MENU = { ua: 'В меню', en: 'To menu' };
 
+  var PAGE_LANG_KEY = {
+    menu: 'menu-lang',
+    dogwalk: 'dogwalk-runner-lang',
+    scooter: 'scooter-lang',
+    laundry: 'laundry-lang',
+    dishwasher: 'dishwasher-lang',
+    dice: 'dice-lang',
+    commute: 'commute-lang',
+    coloring: 'coloring-lang',
+    minesweeper: 'minesweeper-lang',
+    tetris: 'tetris-lang',
+    merge: 'merge-lang',
+    raycaster: 'dogwalk-lang',
+  };
+
   function menuHref() {
     var nodes = document.querySelectorAll('script[src], link[rel="stylesheet"]');
     for (var i = 0; i < nodes.length; i++) {
@@ -19,15 +34,24 @@
     return '../menu/';
   }
 
+  function pageId() {
+    var path = (location.pathname || '').replace(/\\/g, '/');
+    var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu|raycaster)(?:\/|$)/);
+    return m ? m[1] : '';
+  }
+
   function detectLang() {
     var htmlLang = (document.documentElement.lang || '').toLowerCase();
     if (htmlLang.indexOf('en') === 0) return 'en';
     if (htmlLang.indexOf('uk') === 0 || htmlLang.indexOf('ua') === 0) return 'ua';
     try {
-      var keys = [
-        'menu-lang', 'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
-        'tetris-lang', 'merge-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang', 'dogwalk-runner-lang'
-      ];
+      var id = pageId();
+      var preferred = id && PAGE_LANG_KEY[id] ? [PAGE_LANG_KEY[id]] : [];
+      var keys = preferred.concat([
+        'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
+        'tetris-lang', 'merge-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang',
+        'dogwalk-runner-lang', 'menu-lang',
+      ]);
       for (var i = 0; i < keys.length; i++) {
         var v = localStorage.getItem(keys[i]);
         if (v === 'en' || v === 'ua') return v;

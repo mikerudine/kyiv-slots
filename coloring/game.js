@@ -88,8 +88,8 @@
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const airAlert = (window.KyivSfx && KyivSfx.load)
-    ? KyivSfx.load('audio/air-alert.mp3', { volume: 0.7 })
-    : Object.assign(new Audio('audio/air-alert.mp3'), { preload: 'auto', volume: 0.7 });
+    ? KyivSfx.load('audio/air-alert.mp3', { volume: 0.65 })
+    : Object.assign(new Audio('audio/air-alert.mp3'), { preload: 'auto', volume: 0.65 });
 
   function playAirAlert() {
     if (window.KyivSfx) KyivSfx.play(airAlert);

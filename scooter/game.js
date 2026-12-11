@@ -936,12 +936,18 @@
 
   // ---- input ----
   function bindHold(el, key) {
-    const down = (e) => { e.preventDefault(); input[key] = true; if (key === 'jump') input.jumpBuffered = 0.16; el.classList.add('held'); };
+    const down = (e) => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      input[key] = true;
+      if (key === 'jump') input.jumpBuffered = 0.16;
+      el.classList.add('held');
+    };
     const up = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('held'); };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointerleave', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
   }
   bindHold(document.getElementById('btnAccel'), 'accel');
   bindHold(document.getElementById('btnBrake'), 'brake');
