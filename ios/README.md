@@ -101,6 +101,8 @@ navigation policy is the safety net either way.
 - Status bar is light content; the webview is edge-to-edge and games already
   honor `safe-area-inset-*`.
 - Status overlays use a short fade and skip animation when Reduce Motion is on.
+  While loading, the dog-walk courtyard cat trots left→right under the title
+  (static mid-screen pose if Reduce Motion is on).
 - iOS only — no Android target.
 
 ## Layout

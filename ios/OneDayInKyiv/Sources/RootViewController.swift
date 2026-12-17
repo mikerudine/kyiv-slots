@@ -10,6 +10,7 @@ final class RootViewController: UIViewController {
     private let webView: WKWebView
     private let statusLabel = UILabel()
     private let statusOverlay = UIView()
+    private let walkingCat = WalkingCatView()
     private let retryButton = UIButton(type: .system)
     private let pathMonitor = NWPathMonitor()
     private let monitorQueue = DispatchQueue(label: "onedayinkyiv.net")
@@ -92,6 +93,8 @@ final class RootViewController: UIViewController {
         statusLabel.numberOfLines = 0
         statusLabel.text = "One Day in Kyiv"
 
+        walkingCat.translatesAutoresizingMaskIntoConstraints = false
+
         retryButton.translatesAutoresizingMaskIntoConstraints = false
         var retryConfig = UIButton.Configuration.filled()
         retryConfig.title = "Try again"
@@ -105,6 +108,7 @@ final class RootViewController: UIViewController {
 
         view.addSubview(statusOverlay)
         statusOverlay.addSubview(statusLabel)
+        statusOverlay.addSubview(walkingCat)
         statusOverlay.addSubview(retryButton)
         NSLayoutConstraint.activate([
             statusOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -112,12 +116,17 @@ final class RootViewController: UIViewController {
             statusOverlay.topAnchor.constraint(equalTo: view.topAnchor),
             statusOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             statusLabel.centerXAnchor.constraint(equalTo: statusOverlay.centerXAnchor),
-            statusLabel.centerYAnchor.constraint(equalTo: statusOverlay.centerYAnchor, constant: -16),
+            statusLabel.centerYAnchor.constraint(equalTo: statusOverlay.centerYAnchor, constant: -28),
             statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: statusOverlay.leadingAnchor, constant: 24),
             statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: statusOverlay.trailingAnchor, constant: -24),
-            retryButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 18),
+            walkingCat.leadingAnchor.constraint(equalTo: statusOverlay.leadingAnchor),
+            walkingCat.trailingAnchor.constraint(equalTo: statusOverlay.trailingAnchor),
+            walkingCat.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 20),
+            walkingCat.heightAnchor.constraint(equalToConstant: 56),
+            retryButton.topAnchor.constraint(equalTo: walkingCat.bottomAnchor, constant: 18),
             retryButton.centerXAnchor.constraint(equalTo: statusOverlay.centerXAnchor)
         ])
+        walkingCat.start()
     }
 
     private func setStatus(_ text: String, visible: Bool, showRetry: Bool = false) {
@@ -126,13 +135,17 @@ final class RootViewController: UIViewController {
         let duration: TimeInterval = UIAccessibility.isReduceMotionEnabled ? 0 : 0.25
         if visible {
             statusOverlay.isHidden = false
+            walkingCat.isHidden = false
+            walkingCat.start()
             UIView.animate(withDuration: duration) { self.statusOverlay.alpha = 1 }
         } else {
+            walkingCat.stop()
             UIView.animate(withDuration: duration, animations: {
                 self.statusOverlay.alpha = 0
             }, completion: { _ in
                 self.statusOverlay.isHidden = true
                 self.retryButton.isHidden = true
+                self.walkingCat.isHidden = true
             })
         }
     }
@@ -313,10 +326,12 @@ final class RootViewController: UIViewController {
 
     /// Keys mirrored into UserDefaults so mute / lang / scores survive live ↔ cache origin switches.
     private static let mirroredStorageKeys: [String] = [
-        "kyiv-music-muted", "kyiv-sfx-muted", "menu-lang",
+        "kyiv-music-muted", "kyiv-sfx-muted", "menu-lang", "stats-lang",
         "commute-lang", "dice-lang", "coloring-lang", "minesweeper-lang", "minesweeper-mode",
         "tetris-lang", "merge-lang", "laundry-lang", "dishwasher-lang", "scooter-lang",
-        "dogwalk-runner-lang", "dishwasher-level", "merge-best-kw",
+        "dogwalk-runner-lang", "metro-lang", "dishwasher-level", "merge-best-kw",
+        // Lifetime totals page — keep across live Pages ↔ offline cache origins.
+        "kyiv-lifetime-stats",
     ]
 
     static func defaultsKey(for storageKey: String) -> String {

@@ -24,48 +24,135 @@ Mark items `[x]` as you go.
 
 - [x] Policy page: [`kyiv-slots/privacy/index.html`](../privacy/index.html) (UA/EN)
 - [x] States: **no account**, **no tracking**, **no analytics**, donate → external Safari; offline cache on-device
-- [ ] Publish to Pages and open in a private window (no auth wall)
+- [x] Published to Pages (`main` @ `0f52901`)
+- [ ] Open in a private window once to confirm (no auth wall)
 - [ ] ASC Privacy Policy URL: **`https://mikerudine.github.io/kyiv-slots/privacy/`**
 
 ---
 
 ## 2. Apple account & identifiers
 
-- [ ] Active [Apple Developer Program](https://developer.apple.com/programs/) ($99/yr)
-- [ ] App ID registered: `com.mikerudine.onedayinkyiv` (Certificates, Identifiers & Profiles)
-- [ ] [App Store Connect](https://appstoreconnect.apple.com) access works
+- [x] Active [Apple Developer Program](https://developer.apple.com/programs/) ($99/yr)
+- [x] App ID registered: `com.mikerudine.onedayinkyiv` (Certificates, Identifiers & Profiles)
+- [x] [App Store Connect](https://appstoreconnect.apple.com) access works
 
 ---
 
 ## 3. App Store Connect — create app
 
-- [ ] My Apps → **+** → New App
-- [ ] Platforms: iOS
-- [ ] Name: **One Day in Kyiv**
-- [ ] Primary language: Ukrainian or English
-- [ ] Bundle ID: `com.mikerudine.onedayinkyiv`
-- [ ] SKU: e.g. `onedayinkyiv`
-- [ ] User Access: Full Access
+- [x] My Apps → **+** → New App
+- [x] Platforms: iOS
+- [x] Name: **One Day in Kyiv**
+- [x] Primary language: Ukrainian or English
+- [x] Bundle ID: `com.mikerudine.onedayinkyiv`
+- [x] SKU: e.g. `onedayinkyiv`
+- [x] User Access: Full Access
 
 ---
 
 ## 4. Store listing metadata
 
-- [ ] Subtitle (optional, ≤30 chars)
-- [ ] Description (UA and/or EN) — mini-game collection about daily life in Kyiv
-- [ ] Keywords
-- [ ] Category: Games → Casual / Puzzle (pick primary + secondary)
-- [ ] Support URL (can be the same Pages site or a GitHub Issues/Pages contact page)
-- [ ] Marketing URL (optional)
-- [ ] **Privacy Policy URL** → Pages URL from §1
-- [ ] Age rating questionnaire completed
-- [ ] App Privacy (“nutrition label”): **Data Not Collected** (unless you add analytics later)
-- [ ] Copyright string
-- [ ] Screenshots:
-  - [ ] iPhone 6.7" (required set)
-  - [ ] Additional sizes Apple asks for your target devices
-- [ ] App Review Information: contact email + phone
-- [ ] Review Notes: charity/donate link opens **system Safari** (not IAP); content loads from GitHub Pages with on-device offline cache
+Где: [App Store Connect](https://appstoreconnect.apple.com) → **One Day in Kyiv** → вкладка **App Store** → версия **1.0 Prepare for Submission** (или текущая).  
+Черновики для копипаста — в конце файла, § «Drafts for §4».
+
+### Порядок заполнения
+
+- [ ] **Privacy Policy URL** → `https://mikerudine.github.io/kyiv-slots/privacy/`
+- [ ] **Support URL** → `https://mikerudine.github.io/kyiv-slots/privacy/` (или Issues / свой контакт)
+- [ ] Marketing URL — пропустить (optional)
+- [ ] Category: Primary **Games**, Secondary **Casual** (или Puzzle)
+- [ ] Subtitle (≤30 chars) — вставить из Drafts
+- [ ] Description UA и/или EN — вставить из Drafts
+- [ ] Keywords — вставить из Drafts (без пробелов после запятых, ≤100 символов)
+- [ ] Copyright: `2026 Mike Rudine` (или твоё юр. имя)
+- [ ] Age Rating → Start → отвечать честно; для нас обычно без насилия/азартных денег/чата
+- [ ] App Privacy → **Get Started** → **Data Not Collected**
+- [ ] Screenshots (см. ниже)
+- [ ] App Review Information: email + телефон
+- [ ] Review Notes — вставить из Drafts
+- [ ] Сохранить (Save) — билд ещё не обязателен для сохранения текстов
+
+### Screenshots — что сделать руками
+
+Нужен минимум набор для **iPhone 6.7"** (iPhone 15 Pro Max / 16 Plus класс). Обычно 3–5 кадров.
+
+1. Запусти апп на симуляторе или телефоне (после §5) **или** открой live web в Safari с размером под скрин.
+2. Сними:
+   - меню со всеми плитками игр
+   - 2–3 яркие игры (dogwalk / commute / tetris / merge — на вкус)
+3. В ASC перетащи PNG/JPEG в слоты **6.7" Display**.
+4. Если ASC просит ещё размеры — Scale / Export из тех же кадров или сделай доп. скрины.
+
+Быстрый путь без устройства: Safari → https://mikerudine.github.io/kyiv-slots/menu/ → Responsive Design Mode под 1290×2796 → скриншоты.
+
+---
+
+## Drafts for §4 (copy-paste)
+
+### Subtitle
+
+**UA (≤30):** `Міні-ігри про Київ`  
+**EN (≤30):** `Kyiv mini-games`
+
+### Description — UA
+
+```
+Один день у Києві — набір коротких міні-ігор про повсякденне життя міста: відключення світла, тривоги, дорога через місто, прогулянка з собакою та дрібні домашні квести.
+
+Обери гру в меню:
+• Прогулянка — крути «бандит» і гуляй двором
+• Самокат — їдь крізь блекаути
+• Стирка, посудомийка, кості світла
+• Дорога на Осокорки до комендантської
+• Карта тривог, сапер графіка, тетріс відключень, злиття кіловат
+
+Українська / English. Музика й ефекти вимикаються окремо. Після першого онлайн-запуску багато контенту працює офлайн.
+
+Донат на підтримку ЗСУ відкривається в Safari — це зовнішнє посилання, не внутрішня покупка.
+```
+
+### Description — EN
+
+```
+One Day in Kyiv is a pack of short mini-games about everyday life in the city: power cuts, air alerts, getting across town, walking the dog, and small household quests.
+
+Pick a game from the menu:
+• Dog walk — spin the bandit, then walk the courtyard
+• Scooter — ride through blackouts
+• Laundry, dishwasher, power dice
+• Road to Osokorky before curfew
+• Alert map, schedule minesweeper, outage Tetris, kilowatt merge
+
+Ukrainian / English. Music and SFX mute separately. After the first online launch, much of the content works offline.
+
+The AFU support button opens in Safari — an external link, not an in-app purchase.
+```
+
+### Keywords (EN locale, ≤100 chars)
+
+```
+kyiv,ukraine,minigame,casual,puzzle,blackout,tetris,minesweeper,scooter,offline
+```
+
+### Keywords (UA locale, якщо окремо)
+
+```
+київ,україна,мінігра,казуал,головоломка,блекаут,тетріс,сапер,самокат,офлайн
+```
+
+### Review Notes
+
+```
+One Day in Kyiv loads mini-game content from GitHub Pages (https://mikerudine.github.io/kyiv-slots/) and keeps an on-device offline cache after the first online launch.
+
+There are no accounts, ads, analytics, or In-App Purchases.
+
+The “Support the AFU” / “Підтримати ЗСУ” button opens an external charity donation page in the system Safari app (not SFSafariViewController / not IAP).
+
+Privacy Policy: https://mikerudine.github.io/kyiv-slots/privacy/
+
+No login required to review. Start at the menu, tap any game tile.
+```
 
 ---
 
