@@ -45,9 +45,32 @@ canvas#board{display:block;width:100%;height:100%;background:#151c28}
 }
 #pauseBtn{min-width:30px}
 #pauseBtn.hidden{display:none}
-#levelLine,#movesLine{font-size:11px;opacity:.9;text-shadow:0 1px 2px #0008;font-variant-numeric:tabular-nums}
-#levelLine{border-left:3px solid #94a3b8;padding-left:6px;max-width:220px;text-align:right;line-height:1.25}
+#movesLine{font-size:11px;opacity:.9;text-shadow:0 1px 2px #0008;font-variant-numeric:tabular-nums}
 #hint{font-size:12px;opacity:.8;line-height:1.35;max-width:72%;text-shadow:0 1px 2px #0008;margin-top:2px}
+#routeCard{
+  margin-top:6px;padding:8px 10px;border-radius:12px;
+  background:#0f172ae6;border:1px solid #334155;box-shadow:0 2px 10px #0006;
+}
+#routeTicket{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-weight:900;font-size:13px;line-height:1.25;text-shadow:0 1px 2px #000a;
+}
+#routeFrom,#routeTo{flex:1;min-width:0}
+#routeFrom{text-align:left;color:#7dd3fc}
+#routeTo{text-align:right;color:#fbbf24}
+#routeArrow{flex:0 0 auto;opacity:.85;font-size:14px;letter-spacing:.02em}
+#routeArrow.back{color:#fb7185}
+#routeNow{
+  margin-top:6px;font-size:12px;font-weight:800;opacity:.95;
+  display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;
+}
+#routeNow .here{color:#f8fafc}
+#routeNow .meta{opacity:.75;font-weight:700;font-size:11px}
+#routeStops{
+  margin-top:5px;font-size:10px;line-height:1.35;opacity:.72;
+  overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  word-break:break-word;
+}
 
 #timerBlock{display:flex;align-items:center;gap:8px;margin-top:4px}
 #phaseTag{
@@ -79,7 +102,7 @@ canvas#board{display:block;width:100%;height:100%;background:#151c28}
 #pauseOverlay{display:none;background:#020617e8;z-index:7;pointer-events:auto}
 #pauseOverlay.show{display:flex}
 #overlay h1,#pauseOverlay h1{margin:0 0 8px;font-size:1.5rem;font-weight:900}
-#overlay p,#pauseOverlay p{margin:0 0 16px;opacity:.88;line-height:1.4;max-width:320px}
+#overlay p,#pauseOverlay p{margin:0 0 16px;opacity:.88;line-height:1.4;max-width:340px;white-space:pre-line}
 #overlay button{
   pointer-events:auto;border:2px solid #111;border-radius:999px;background:#f0c419;color:#111;
   font-weight:900;font-size:1.05rem;padding:12px 28px;min-height:44px;cursor:pointer;
@@ -105,13 +128,21 @@ canvas#board{display:block;width:100%;height:100%;background:#151c28}
             <button type="button" id="pauseBtn" class="hidden" title="Pause">⏸</button>
             <button type="button" id="lang">UA</button>
           </div>
-          <div id="levelLine"></div>
           <div id="movesLine"></div>
         </div>
       </div>
+      <div id="routeCard">
+        <div id="routeTicket">
+          <div id="routeFrom"></div>
+          <div id="routeArrow">→</div>
+          <div id="routeTo"></div>
+        </div>
+        <div id="routeNow"></div>
+        <div id="routeStops"></div>
+      </div>
       <div id="timerBlock">
         <div id="phaseTag">Їдемо</div>
-        <div id="timerBig">1:00</div>
+        <div id="timerBig">0:30</div>
         <div id="timerTrack"><div id="timerFill"></div></div>
       </div>
     </div>

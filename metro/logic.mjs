@@ -220,7 +220,20 @@ export function createGame(levelIndex = 0, opts = {}) {
   }
 
   const trip = pickRandomTrip(rng);
-  const path = compressPath(trip.path, 5 + ((rng() * 3) | 0));
+  if (trip.originId === trip.destId) {
+    throw new Error('pickRandomTrip returned same terminals');
+  }
+  let path = compressPath(trip.path, 5 + ((rng() * 3) | 0));
+  // Always pin ticket ends even if compress drifted
+  if (path[0] !== trip.originId) path = [trip.originId, ...path.filter((id) => id !== trip.originId)];
+  if (path[path.length - 1] !== trip.destId) {
+    path = [...path.filter((id) => id !== trip.destId), trip.destId];
+  }
+  // Dedupe consecutive after pin
+  path = path.filter((id, i, arr) => i === 0 || id !== arr[i - 1]);
+  if (path.length < 2 || path[0] === path[path.length - 1]) {
+    path = trip.path.length >= 2 ? [trip.path[0], trip.path[trip.path.length - 1]] : trip.path.slice();
+  }
   const journey = {
     originId: trip.originId,
     destId: trip.destId,

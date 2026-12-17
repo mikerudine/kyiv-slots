@@ -162,33 +162,39 @@ export function shortestPath(fromId, toId) {
 
 /**
  * Pick two different terminals and a real route between them.
- * Prefer different lines when possible.
+ * Prefer different lines; never returns origin === dest.
  */
 export function pickRandomTrip(rng = Math.random) {
-  const terms = TERMINALS.slice();
-  for (let i = terms.length - 1; i > 0; i--) {
-    const j = (rng() * (i + 1)) | 0;
-    [terms[i], terms[j]] = [terms[j], terms[i]];
-  }
-  let origin = terms[0];
-  let dest = terms[1];
-  // Try a few pairs for a cross-line trip
-  for (let t = 0; t < 12; t++) {
+  /** @type {{ originId: string, destId: string, path: string[] }|null} */
+  let best = null;
+  for (let t = 0; t < 48; t++) {
     const a = TERMINALS[(rng() * TERMINALS.length) | 0];
     let b = TERMINALS[(rng() * TERMINALS.length) | 0];
     if (a === b) continue;
     const path = shortestPath(a, b);
-    if (!path || path.length < 3) continue;
+    if (!path || path.length < 4) continue;
+    if (path[0] !== a || path[path.length - 1] !== b) continue;
+    if (path[0] === path[path.length - 1]) continue;
     const differentLine = STATIONS.get(a).line !== STATIONS.get(b).line;
-    if (differentLine || t > 6) {
-      origin = a;
-      dest = b;
-      break;
+    const candidate = { originId: a, destId: b, path };
+    if (differentLine) return candidate;
+    if (!best) best = candidate;
+  }
+  if (best && best.originId !== best.destId) return best;
+
+  // Deterministic fallback: first pair of distinct terminals with a path
+  for (let i = 0; i < TERMINALS.length; i++) {
+    for (let j = 0; j < TERMINALS.length; j++) {
+      if (i === j) continue;
+      const a = TERMINALS[i];
+      const b = TERMINALS[j];
+      const path = shortestPath(a, b);
+      if (path && path.length >= 4 && path[0] === a && path[path.length - 1] === b) {
+        return { originId: a, destId: b, path };
+      }
     }
   }
-  const full = shortestPath(origin, dest);
-  if (!full) throw new Error('no path');
-  return { originId: origin, destId: dest, path: full };
+  throw new Error('no distinct terminal trip');
 }
 
 /**

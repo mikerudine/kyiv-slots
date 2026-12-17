@@ -35,12 +35,12 @@ const I18N = {
     loseBody: (moves, nextName, back) => back
       ? `Двері зачинилися · ${moves} рухів. Поїзд розвертається → ${nextName}`
       : `Двері зачинилися · ${moves} рухів. Знову ${nextName}`,
-    level: (here, from, to, heading) => {
-      const arrow = heading > 0 ? '→' : '←';
-      return `${here} · ${from} ${arrow} ${to}`;
-    },
+    nowHere: (here, n, total) => `Зараз: ${here}`,
+    nowMeta: (n, total, next, back) => back
+      ? `зупинка ${n}/${total} · назад до ${next}`
+      : `зупинка ${n}/${total} · далі ${next}`,
     moves: (n) => `Ходи: ${n}`,
-    overlayBody: (from, to) => `Маршрут: ${from} → ${to}. 30 с їдете, 5 с двері. Тряска розкидає всіх навмання — і тебе теж. Не встиг — їдеш назад.`,
+    overlayBody: (from, to, stops) => `Квиток: ${from} → ${to}\nЗупинки: ${stops}\n\n30 с їдете, 5 с двері. Тряска розкидає всіх навмання — і тебе теж. Не встиг — їдеш назад.`,
   },
   en: {
     title: 'Metro car',
@@ -66,12 +66,12 @@ const I18N = {
     loseBody: (moves, nextName, back) => back
       ? `Doors closed · ${moves} moves. Train turns around → ${nextName}`
       : `Doors closed · ${moves} moves. Again at ${nextName}`,
-    level: (here, from, to, heading) => {
-      const arrow = heading > 0 ? '→' : '←';
-      return `${here} · ${from} ${arrow} ${to}`;
-    },
+    nowHere: (here) => `Now: ${here}`,
+    nowMeta: (n, total, next, back) => back
+      ? `stop ${n}/${total} · back to ${next}`
+      : `stop ${n}/${total} · next ${next}`,
     moves: (n) => `Moves: ${n}`,
-    overlayBody: (from, to) => `Route: ${from} → ${to}. 30s ride, 5s doors. Shakes scatter everyone at random — you too. Miss it — you ride back.`,
+    overlayBody: (from, to, stops) => `Ticket: ${from} → ${to}\nStops: ${stops}\n\n30s ride, 5s doors. Shakes scatter everyone at random — you too. Miss it — you ride back.`,
   },
 };
 
@@ -114,12 +114,17 @@ let drag = null;
 const els = {
   title: document.getElementById('tTitle'),
   hint: document.getElementById('hint'),
-  level: document.getElementById('levelLine'),
   moves: document.getElementById('movesLine'),
   timer: document.getElementById('timerBig'),
   fill: document.getElementById('timerFill'),
   phase: document.getElementById('phaseTag'),
   timerBlock: document.getElementById('timerBlock'),
+  routeFrom: document.getElementById('routeFrom'),
+  routeTo: document.getElementById('routeTo'),
+  routeArrow: document.getElementById('routeArrow'),
+  routeNow: document.getElementById('routeNow'),
+  routeStops: document.getElementById('routeStops'),
+  routeCard: document.getElementById('routeCard'),
   lang: document.getElementById('lang'),
   pauseBtn: document.getElementById('pauseBtn'),
   overlay: document.getElementById('overlay'),
@@ -134,6 +139,43 @@ const els = {
 function lineDot() {
   const line = state.stationLine && LINES[state.stationLine];
   return line ? line.color : '#94a3b8';
+}
+
+function formatStopsList(j) {
+  if (!j?.path?.length) return '';
+  return j.path.map((id, i) => {
+    const name = routeLabel(id);
+    if (i === j.index) return `【${name}】`;
+    return name;
+  }).join(' → ');
+}
+
+function refreshRouteCard() {
+  const L = t();
+  const j = state.journey;
+  if (!j) {
+    els.routeCard.style.display = 'none';
+    return;
+  }
+  els.routeCard.style.display = '';
+  els.routeCard.style.borderColor = lineDot();
+  els.routeFrom.textContent = routeLabel(j.originId);
+  els.routeTo.textContent = routeLabel(j.destId);
+  const back = j.heading < 0;
+  els.routeArrow.textContent = back ? '←' : '→';
+  els.routeArrow.classList.toggle('back', back);
+  const n = j.index + 1;
+  const total = j.path.length;
+  const goal = journeyGoalId(state);
+  const nextId = (() => {
+    const ni = j.index + j.heading;
+    if (ni >= 0 && ni < j.path.length) return j.path[ni];
+    return goal;
+  })();
+  els.routeNow.innerHTML =
+    `<span class="here">${L.nowHere(routeLabel(state.stationId))}</span>` +
+    `<span class="meta">${L.nowMeta(n, total, routeLabel(nextId), back)}</span>`;
+  els.routeStops.textContent = formatStopsList(j);
 }
 
 function applyLang() {
@@ -152,19 +194,8 @@ function applyLang() {
 function refreshHud() {
   const L = t();
   const doors = state.phase === 'doors';
-  const j = state.journey;
   els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase);
-  if (j) {
-    els.level.textContent = L.level(
-      routeLabel(state.stationId),
-      routeLabel(j.originId),
-      routeLabel(j.destId),
-      j.heading,
-    );
-    els.level.style.borderColor = lineDot();
-  } else {
-    els.level.textContent = routeLabel(state.stationId || state.levelId);
-  }
+  refreshRouteCard();
   els.moves.textContent = L.moves(state.moves);
   els.phase.textContent = doors ? L.phaseDoors : L.phaseRide;
   els.phase.classList.toggle('doors', doors);
@@ -190,6 +221,7 @@ function showOverlay() {
     els.oBody.textContent = L.overlayBody(
       routeLabel(j?.originId),
       routeLabel(j?.destId),
+      j?.path?.map((id) => routeLabel(id)).join(' → ') || '',
     );
     els.oBtn.textContent = L.start;
     els.oBtn.dataset.mode = 'start';

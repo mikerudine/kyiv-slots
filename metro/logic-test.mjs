@@ -94,6 +94,23 @@ assert(STATIONS.size >= 50, 'full station set');
   const packed = compressPath(trip.path, 6);
   assert(packed.length >= 2 && packed.length <= trip.path.length, 'compress');
   assert(packed[0] === trip.path[0] && packed[packed.length - 1] === trip.path[trip.path.length - 1], 'keep ends');
+
+  // Never Lisova→Lisova (or any same terminal), even under degenerate RNG
+  let same = 0;
+  for (let i = 0; i < 80; i++) {
+    const r = (() => {
+      let n = i * 9973 + 13;
+      return () => {
+        n = (n * 1103515245 + 12345) >>> 0;
+        return (n % 10000) / 10000;
+      };
+    })();
+    const t = pickRandomTrip(r);
+    assert(t.originId !== t.destId, `same terminals at seed ${i}: ${t.originId}`);
+    assert(t.path[0] === t.originId && t.path[t.path.length - 1] === t.destId, 'path pins');
+    if (t.originId === 'lisova' && t.destId === 'lisova') same++;
+  }
+  assert(same === 0, 'lisova→lisova never');
 }
 
 const EXPECTED_MIN = {
