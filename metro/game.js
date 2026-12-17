@@ -14,10 +14,10 @@ const I18N = {
   ua: {
     title: 'Вагон метро',
     hint: (side, chaos, phase) => {
-      if (phase === 'doors') return `ДВЕРІ ВІДКРИТІ · виходь ${exitLabel(side, 'ua')} · 10 секунд!`;
+      if (phase === 'doors') return `ДВЕРІ ВІДКРИТІ · виходь ${exitLabel(side, 'ua')} · 5 секунд!`;
       return chaos
         ? `Їдемо · двері ${exitLabel(side, 'ua')} · після ходу хтось їде сам 😈`
-        : `1 хв — розгрібай шлях до дверей ${exitLabel(side, 'ua')}. Потім 10 с на вихід!`;
+        : `30 с — розгрібай шлях до дверей ${exitLabel(side, 'ua')}. Потім 5 с на вихід!`;
     },
     phaseRide: 'Їдемо',
     phaseDoors: 'ДВЕРІ',
@@ -40,15 +40,15 @@ const I18N = {
       return `${here} · ${from} ${arrow} ${to}`;
     },
     moves: (n) => `Ходи: ${n}`,
-    overlayBody: (from, to) => `Маршрут: ${from} → ${to}. Реальна схема метро: хвилина в дорозі, 10 с двері. Не встиг — їдеш назад. Тряска може відкинути тебе від дверей.`,
+    overlayBody: (from, to) => `Маршрут: ${from} → ${to}. 30 с їдете, 5 с двері. Тряска розкидає всіх навмання — і тебе теж. Не встиг — їдеш назад.`,
   },
   en: {
     title: 'Metro car',
     hint: (side, chaos, phase) => {
-      if (phase === 'doors') return `DOORS OPEN · exit ${exitLabel(side, 'en')} · 10 seconds!`;
+      if (phase === 'doors') return `DOORS OPEN · exit ${exitLabel(side, 'en')} · 5 seconds!`;
       return chaos
         ? `Riding · doors ${exitLabel(side, 'en')} · someone fidgets after each move 😈`
-        : `1 min — clear a path to doors ${exitLabel(side, 'en')}. Then 10s to exit!`;
+        : `30s — clear a path to doors ${exitLabel(side, 'en')}. Then 5s to exit!`;
     },
     phaseRide: 'Riding',
     phaseDoors: 'DOORS',
@@ -71,7 +71,7 @@ const I18N = {
       return `${here} · ${from} ${arrow} ${to}`;
     },
     moves: (n) => `Moves: ${n}`,
-    overlayBody: (from, to) => `Route: ${from} → ${to}. Real Kyiv Metro map: one minute ride, 10s doors. Miss it — you ride back. Shakes can throw you off the doors.`,
+    overlayBody: (from, to) => `Route: ${from} → ${to}. 30s ride, 5s doors. Shakes scatter everyone at random — you too. Miss it — you ride back.`,
   },
 };
 

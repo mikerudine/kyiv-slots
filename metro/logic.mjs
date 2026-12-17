@@ -16,15 +16,15 @@ export {
 
 export const SIZE = 6;
 
-/** Station index (0-based) where post-move passenger chaos begins */
-export const CHAOS_FROM_LEVEL = 4;
+/** Stops completed before post-move passenger chaos begins */
+export const CHAOS_FROM_LEVEL = 2;
 
 /** Timed event rotation */
 export const EVENT_KINDS = /** @type {const} */ (['blackout', 'shake', 'brake', 'accel']);
 
 /** Ride to the station, then a short door window to escape */
-export const RIDE_SEC = 60;
-export const DOORS_OPEN_SEC = 10;
+export const RIDE_SEC = 30;
+export const DOORS_OPEN_SEC = 5;
 
 /** @typedef {'h'|'v'} Axis */
 /** @typedef {'left'|'right'|'top'|'bottom'} ExitSide */
@@ -61,7 +61,7 @@ export const LEVELS = /** @type {Level[]} */ ([
     timeSec: RIDE_SEC,
     exitSide: 'right',
     exitIndex: 2,
-    blackoutEvery: 14,
+    blackoutEvery: 7,
     pieces: [
       { id: 'you', r: 2, c: 0, len: 2, axis: 'h', kind: 'you' },
       { id: 'a', r: 4, c: 3, len: 2, axis: 'v', kind: 'stand', tint: '#2f5d4a' },
@@ -83,7 +83,7 @@ export const LEVELS = /** @type {Level[]} */ ([
     timeSec: RIDE_SEC,
     exitSide: 'left',
     exitIndex: 2,
-    blackoutEvery: 12,
+    blackoutEvery: 6,
     pieces: [
       { id: 'you', r: 2, c: 4, len: 2, axis: 'h', kind: 'you' },
       { id: 'a', r: 3, c: 4, len: 2, axis: 'v', kind: 'stand', tint: '#2f5d4a' },
@@ -106,7 +106,7 @@ export const LEVELS = /** @type {Level[]} */ ([
     timeSec: RIDE_SEC,
     exitSide: 'bottom',
     exitIndex: 2,
-    blackoutEvery: 10,
+    blackoutEvery: 6,
     pieces: [
       { id: 'you', r: 1, c: 2, len: 2, axis: 'v', kind: 'you' },
       { id: 'a', r: 1, c: 3, len: 2, axis: 'v', kind: 'stand', tint: '#2f5d4a' },
@@ -129,7 +129,7 @@ export const LEVELS = /** @type {Level[]} */ ([
     timeSec: RIDE_SEC,
     exitSide: 'top',
     exitIndex: 3,
-    blackoutEvery: 10,
+    blackoutEvery: 5,
     pieces: [
       { id: 'you', r: 3, c: 3, len: 2, axis: 'v', kind: 'you' },
       { id: 'a', r: 0, c: 2, len: 2, axis: 'v', kind: 'stand', tint: '#2f5d4a' },
@@ -153,7 +153,7 @@ export const LEVELS = /** @type {Level[]} */ ([
     timeSec: RIDE_SEC,
     exitSide: 'right',
     exitIndex: 3,
-    blackoutEvery: 9,
+    blackoutEvery: 5,
     pieces: [
       { id: 'you', r: 3, c: 0, len: 2, axis: 'h', kind: 'you' },
       { id: 'a', r: 2, c: 2, len: 2, axis: 'v', kind: 'stand', tint: '#2f5d4a' },
@@ -362,17 +362,79 @@ const JOLT = {
 export function pickJoltDir(kind, rng = Math.random) {
   if (kind === 'brake') return 'n';
   if (kind === 'accel') return 's';
-  const dirs = /** @type {JoltDir[]} */ (['n', 's', 'e', 'w']);
-  return dirs[(rng() * dirs.length) | 0];
+  // Shake: no shared left/right — each piece picks its own way in scatterPieces
+  return null;
 }
 
 /**
- * Tip a random subset of pieces in `dir` — including YOU (thrown from the doors).
+ * True random scatter: every piece (incl. YOU) that can move slides a random
+ * legal distance on its own axis — no shared left/right shove.
+ */
+export function scatterPieces(state, rng = Math.random) {
+  const snapshot = clonePieces(state.pieces);
+  const probeBase = { ...state, blackout: 'off', started: true, over: false, doorsOpen: false };
+
+  for (let attempt = 0; attempt < 36; attempt++) {
+    const trial = clonePieces(snapshot);
+    const probe = { ...probeBase, pieces: trial };
+    let movedYou = false;
+    let any = false;
+
+    // Shuffle order so collisions feel messy
+    const order = trial.slice();
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+
+    for (const p of order) {
+      const { neg, pos } = slideLimits(probe, p);
+      const opts = [];
+      for (let d = -neg; d <= pos; d++) if (d) opts.push(d);
+      if (!opts.length) continue;
+      // You almost always get yanked; others ~70%
+      const force = p.kind === 'you' || rng() < 0.72;
+      if (!force && p.kind !== 'you') continue;
+      let d = opts[(rng() * opts.length) | 0];
+      if (p.kind === 'you') {
+        // Bias away from doors when possible, but still random among those
+        const away = awayFromExitSign(state, p);
+        const awayOpts = opts.filter((x) => Math.sign(x) === away || away === 0);
+        const pool = awayOpts.length && rng() < 0.75 ? awayOpts : opts;
+        d = pool[(rng() * pool.length) | 0];
+        // Prefer a bigger shove for you
+        const bigger = pool.filter((x) => Math.abs(x) >= Math.min(2, Math.max(...pool.map(Math.abs))));
+        if (bigger.length && rng() < 0.65) d = bigger[(rng() * bigger.length) | 0];
+        movedYou = true;
+      }
+      if (p.axis === 'h') p.c += d;
+      else p.r += d;
+      any = true;
+    }
+
+    const you = trial.find((p) => p.kind === 'you');
+    if (!you || !heroAligned({ ...state, pieces: trial }, you)) continue;
+    if (!any || stateKey(trial) === stateKey(snapshot)) continue;
+    // If you couldn't move this attempt, try again (unless truly stuck)
+    if (!movedYou && attempt < 24) continue;
+    if (!isSolvable({ ...state, pieces: trial, doorsOpen: true })) continue;
+    applyPositions(state.pieces, trial);
+    state.selectedId = null;
+    return { changed: true, scattered: true };
+  }
+
+  applyPositions(state.pieces, snapshot);
+  return { changed: false };
+}
+
+/**
+ * Directional tip (brake/accel) — still throws YOU when axis matches.
  * Keeps solvability and exit-lane alignment for the hero.
  */
 export function joltPieces(state, dir, rng = Math.random) {
+  if (!dir) return scatterPieces(state, rng);
   const spec = JOLT[dir];
-  if (!spec) return { changed: false };
+  if (!spec) return scatterPieces(state, rng);
   const snapshot = clonePieces(state.pieces);
   const probeBase = { ...state, blackout: 'off', started: true, over: false, doorsOpen: false };
 
@@ -383,20 +445,20 @@ export function joltPieces(state, dir, rng = Math.random) {
     const max = spec.sign < 0 ? neg : pos;
     if (max >= 1) movable.push({ id: p.id, max, you: p.kind === 'you' });
   }
-  if (!movable.length) return { changed: false };
+  // Pieces on the other axis still get a random nudge so it's not just one lane
+  if (!movable.length) return scatterPieces(state, rng);
 
   for (let i = movable.length - 1; i > 0; i--) {
     const j = (rng() * (i + 1)) | 0;
     [movable[i], movable[j]] = [movable[j], movable[i]];
   }
 
-  // Prefer yanking the hero when the jolt matches their axis (away from doors)
   const youMove = movable.find((m) => m.you);
   const others = movable.filter((m) => !m.you);
-  const take = Math.max(1, Math.ceil(others.length * (0.45 + rng() * 0.35)));
+  const take = Math.max(1, Math.ceil(others.length * (0.55 + rng() * 0.35)));
   /** @type {typeof movable} */
   const chosen = [];
-  if (youMove && rng() < 0.85) chosen.push(youMove);
+  if (youMove) chosen.push(youMove);
   chosen.push(...others.slice(0, take));
 
   for (let attempt = 0; attempt < 28; attempt++) {
@@ -410,15 +472,21 @@ export function joltPieces(state, dir, rng = Math.random) {
       const max = spec.sign < 0 ? neg : pos;
       if (max < 1) continue;
       let step = Math.min(max, 1 + ((rng() * Math.min(2, max)) | 0));
-      // Hero gets a harder shove away from the exit when possible
-      if (p.kind === 'you') {
-        step = Math.min(max, Math.max(step, Math.min(2, max)));
-        if (awayFromExitSign(state, p) === spec.sign) {
-          step = Math.min(max, Math.max(step, Math.min(3, max)));
-        }
-      }
+      if (p.kind === 'you') step = Math.min(max, Math.max(step, Math.min(3, max)));
       if (p.axis === 'h') p.c += spec.sign * step;
       else p.r += spec.sign * step;
+    }
+    // Extra: random-scatter a few cross-axis pieces so brake isn't a neat column slide
+    for (const p of trial) {
+      if (p.kind === 'you' || p.axis === spec.axis) continue;
+      if (rng() > 0.4) continue;
+      const { neg, pos } = slideLimits(probe, p);
+      const opts = [];
+      for (let d = -neg; d <= pos; d++) if (d) opts.push(d);
+      if (!opts.length) continue;
+      const d = opts[(rng() * opts.length) | 0];
+      if (p.axis === 'h') p.c += d;
+      else p.r += d;
     }
     const you = trial.find((p) => p.kind === 'you');
     if (!you || !heroAligned({ ...state, pieces: trial }, you)) continue;
@@ -429,8 +497,8 @@ export function joltPieces(state, dir, rng = Math.random) {
     return { changed: true };
   }
 
-  applyPositions(state.pieces, snapshot);
-  return { changed: false };
+  // Fallback: full random scatter
+  return scatterPieces(state, rng);
 }
 
 /** Sign that slides the hero farther from the exit opening. */
@@ -821,7 +889,10 @@ function applyEventAction(state) {
   if (state.eventKind === 'blackout') {
     return blackoutShuffle(state);
   }
-  return joltPieces(state, state.joltDir || 'n');
+  if (state.eventKind === 'shake' || !state.joltDir) {
+    return scatterPieces(state);
+  }
+  return joltPieces(state, state.joltDir);
 }
 
 /**

@@ -44,14 +44,21 @@ export function drawScene(ctx, layout, state, opts = {}) {
   ctx.save();
   if (jolting) {
     const amp = shake * (cell ? cell * 0.12 : 6);
-    const dir = state.joltDir || 'n';
-    const ox = dir === 'e' ? amp : dir === 'w' ? -amp : (Math.sin(state.blackoutT * 48) * amp * 0.45);
-    const oy = dir === 's' ? amp : dir === 'n' ? -amp : (Math.cos(state.blackoutT * 52) * amp * 0.45);
-    // bounce: overshoot then settle
     const bounce = state.blackout === 'out' ? 1 : state.blackout === 'shuffle' ? 0.7 : 0.25;
-    ctx.translate(ox * bounce, oy * bounce);
-    if (state.eventKind === 'shake') {
-      ctx.rotate((Math.sin(state.blackoutT * 40) * shake * 0.03));
+    const t = state.blackoutT || 0;
+    let ox;
+    let oy;
+    if (state.eventKind === 'shake' || !state.joltDir) {
+      // Chaotic tumble — not a neat left/right shove
+      ox = Math.sin(t * 53) * amp + Math.cos(t * 31) * amp * 0.55;
+      oy = Math.cos(t * 47) * amp + Math.sin(t * 29) * amp * 0.55;
+      ctx.translate(ox * bounce, oy * bounce);
+      ctx.rotate(Math.sin(t * 37) * shake * 0.045);
+    } else {
+      const dir = state.joltDir;
+      ox = dir === 'e' ? amp : dir === 'w' ? -amp : (Math.sin(t * 48) * amp * 0.45);
+      oy = dir === 's' ? amp : dir === 'n' ? -amp : (Math.cos(t * 52) * amp * 0.45);
+      ctx.translate(ox * bounce, oy * bounce);
     }
   }
 

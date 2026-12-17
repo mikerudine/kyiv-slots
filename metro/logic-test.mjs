@@ -1,7 +1,7 @@
 import {
   createGame, startRound, slideLimits, hero, LEVELS,
   blackoutShuffle, heroAligned, isSolvable, heroEscaped, clonePieces,
-  joltPieces, passengerFidget, CHAOS_FROM_LEVEL, movePiece, EVENT_KINDS,
+  joltPieces, scatterPieces, passengerFidget, CHAOS_FROM_LEVEL, movePiece, EVENT_KINDS,
   tick, RIDE_SEC, DOORS_OPEN_SEC, continueJourney, reverseJourney,
   atJourneyGoal, TERMINALS, shortestPath, compressPath, pickRandomTrip,
   STATIONS, stationName,
@@ -73,6 +73,7 @@ function minMoves(state, maxNodes = 200000) {
 for (const lvl of LEVELS) noOverlap(lvl.pieces);
 
 assert(LEVELS.length >= 5, 'need 5+ puzzle templates');
+assert(RIDE_SEC === 30 && DOORS_OPEN_SEC === 5, '30s ride / 5s doors');
 assert(TERMINALS.length === 6, 'six Kyiv metro terminals');
 assert(STATIONS.size >= 50, 'full station set');
 
@@ -212,6 +213,12 @@ for (let i = 0; i < LEVELS.length; i++) {
       assert(isSolvable(g), `jolt ${dir} unsolvable on ${g.levelId} #${n}`);
       assert(heroAligned(g, hero(g)), 'hero aligned after jolt');
     }
+  }
+  for (let n = 0; n < 8; n++) {
+    scatterPieces(g, Math.random);
+    noOverlap(g.pieces);
+    assert(isSolvable(g), `scatter unsolvable on ${g.levelId} #${n}`);
+    assert(heroAligned(g, hero(g)), 'hero aligned after scatter');
   }
 }
 
