@@ -147,11 +147,11 @@ function fmtTime(sec) {
 
 function paintHud() {
   const L = T[lang];
-  $('tTitle').textContent = `${L.title} · ${L.levelLine(game.level || level)}`;
+  document.title = `${L.title} · One Day in Kyiv`;
   $('tableLabel').textContent = L.table;
   $('holdLabel').textContent = L.hold;
   const target = game.target || levelConfig(level).target;
-  $('scoreLine').textContent = L.score(game.placed.length, target);
+  $('scoreLine').textContent = `${L.levelLine(game.level || level)} · ${L.score(game.placed.length, target)}`;
   $('lang').textContent = lang.toUpperCase();
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
 

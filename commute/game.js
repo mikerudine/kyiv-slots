@@ -512,7 +512,9 @@
   function render() {
     const L = T[lang];
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
-    $('lang').textContent = lang.toUpperCase(); $('title').textContent = L.title; if (typeof setGameNavLang === 'function') setGameNavLang(lang);
+    $('lang').textContent = lang.toUpperCase();
+    document.title = L.title + ' · One Day in Kyiv';
+    if (typeof setGameNavLang === 'function') setGameNavLang(lang);
     $('pauseBtn').textContent = paused ? '▶' : '⏸';
     $('clock').textContent = '🕔 ' + hhmm(Math.min(g.t, CURFEW)); $('money').textContent = '💸 ' + g.money + ' ' + L.money;
     $('clock').className = CURFEW - g.t < 90 ? 'late' : '';

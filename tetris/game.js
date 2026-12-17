@@ -547,7 +547,6 @@
     hudLang = lang;
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
     document.title = LL.title + ' · One Day in Kyiv';
-    $('title').textContent = LL.title;
     if (typeof setGameNavLang === 'function') setGameNavLang(lang);
     $('lang').textContent = lang.toUpperCase();
     $('scoreLbl').textContent = LL.score;

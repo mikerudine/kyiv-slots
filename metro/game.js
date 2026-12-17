@@ -112,7 +112,6 @@ let lastTs = 0;
 let drag = null;
 
 const els = {
-  title: document.getElementById('tTitle'),
   hint: document.getElementById('hint'),
   moves: document.getElementById('movesLine'),
   timer: document.getElementById('timerBig'),
@@ -180,7 +179,7 @@ function refreshRouteCard() {
 
 function applyLang() {
   const L = t();
-  els.title.textContent = L.title;
+  document.title = L.title + ' · One Day in Kyiv';
   els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase);
   els.lang.textContent = lang.toUpperCase();
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';

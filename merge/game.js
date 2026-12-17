@@ -209,7 +209,6 @@ function applyLang() {
   const L = T[lang];
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
   $('lang').textContent = lang.toUpperCase();
-  $('title').textContent = L.title;
   document.title = `${L.title} · One Day in Kyiv`;
   $('scoreLbl').textContent = L.scoreLbl;
   $('bestLbl').textContent = L.bestLbl;

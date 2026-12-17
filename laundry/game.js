@@ -179,7 +179,7 @@ setTimeout(() => resizeCanvas(), 50);
 
 function applyLang() {
   const L = t();
-  document.getElementById('tTitle').textContent = L.title;
+  document.title = L.title + ' · One Day in Kyiv';
   document.getElementById('hint').textContent = L.hint;
   document.getElementById('lang').textContent = lang.toUpperCase();
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';

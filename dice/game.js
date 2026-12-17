@@ -110,7 +110,8 @@
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
     if (typeof setGameNavLang === 'function') setGameNavLang(lang);
     $('lang').textContent = lang.toUpperCase();
-    $('title').textContent = L.title; $('guessLbl').textContent = L.guess;
+    document.title = L.title + ' · One Day in Kyiv';
+    $('guessLbl').textContent = L.guess;
     $('lgL').textContent = L.light; $('lgD').textContent = L.dark;
     $('btn').textContent = state === 'done' ? L.again : state === 'holding' ? L.shaking : state === 'throwing' ? L.rolling : L.hold;
     $('btn').disabled = state === 'throwing';

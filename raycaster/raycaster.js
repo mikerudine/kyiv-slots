@@ -34,7 +34,7 @@
   let lang = localStorage.getItem('dogwalk-lang') || 'ua';
   function applyLang() {
     const t = I18N[lang];
-    document.getElementById('tTitle').textContent = t.title;
+    document.title = t.title + ' · One Day in Kyiv';
     document.getElementById('tHint').textContent = t.hint;
     document.getElementById('lang').textContent = lang.toUpperCase();
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';

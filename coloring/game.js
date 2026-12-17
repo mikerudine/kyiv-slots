@@ -653,7 +653,7 @@
   function ui() {
     const L = T[lang];
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
-    $('title').textContent = L.title;
+    document.title = L.title + ' · One Day in Kyiv';
     if (typeof setGameNavLang === 'function') setGameNavLang(lang);
     $('lang').textContent = lang.toUpperCase();
     $('pauseBtn').textContent = paused ? '▶' : '⏸';

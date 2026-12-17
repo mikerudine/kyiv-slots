@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;background:#e9ecf1;font-family:system-ui,-apple-s
 #wrap{position:relative;margin:0 auto;width:min(100vw,calc(100dvh*9/16),480px);height:100dvh;background:#f2f3f6;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(10px + env(safe-area-inset-bottom,0px));overflow:hidden}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header a.game-nav{flex:none}
-h1{font-size:18px;margin:0;font-weight:800}
+header .spacer{flex:1;min-width:0}
 #lang{border:0;border-radius:999px;background:#1c2742;color:#fff;font-weight:800;padding:6px 12px;font-size:12px}
 .card{background:#fff;border-radius:16px;padding:10px 12px;margin-top:8px;box-shadow:0 1px 3px #0001}
 #guessRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -83,7 +83,7 @@ a.zsu-donate.zsu-block{flex-shrink:0}
 </head>
 <body>
 <div id="wrap">
-  <header><a href="../menu/" id="menu" class="game-nav game-nav-light" data-game-nav>≡ Меню</a><h1 id="title">Кості світла</h1><button id="lang" type="button">UA</button></header>
+  <header><a href="../menu/" id="menu" class="game-nav game-nav-light" data-game-nav>≡ Меню</a><span class="spacer" aria-hidden="true"></span><button id="lang" type="button">UA</button></header>
   <div class="card" id="guessRow">
     <label id="guessLbl" for="guess"></label>
     <input id="guess" type="range" min="1" max="24" value="12"><span id="guessVal">12</span>

@@ -564,7 +564,6 @@
     const L = T[lang];
     document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
     document.title = L.title + ' · One Day in Kyiv';
-    $('title').textContent = L.title;
     if (typeof setGameNavLang === 'function') setGameNavLang(lang);
     $('lang').textContent = lang.toUpperCase();
     $('darkLbl').textContent = L.dark;

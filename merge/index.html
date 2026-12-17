@@ -20,8 +20,8 @@ html,body{margin:0;height:100%;background:#dfe4ec;font-family:system-ui,-apple-s
 }
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
 header a.game-nav{flex:none}
-h1{margin:0;font-size:clamp(14px,3.8vw,17px);font-weight:800;text-align:center;flex:1;line-height:1.15}
 #lang{border:0;border-radius:999px;background:#1a2340;color:#fff;font-weight:800;padding:6px 12px;font-size:12px;cursor:pointer}
+header .spacer{flex:1;min-width:0}
 
 #scoreBar{
   display:flex;align-items:stretch;gap:8px;margin-top:8px;flex-shrink:0;
@@ -174,7 +174,7 @@ a.zsu-donate.zsu-block{width:100%;margin:0}
 <div id="wrap">
   <header>
     <a href="../menu/" id="menu" class="game-nav game-nav-light" data-game-nav>≡ Меню</a>
-    <h1 id="title">Накопич кіловати</h1>
+    <span class="spacer" aria-hidden="true"></span>
     <button id="lang" type="button">UA</button>
   </header>
 

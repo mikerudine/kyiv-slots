@@ -13,7 +13,7 @@ html,body{margin:0;min-height:100%;background:#e8ebf0;font-family:system-ui,-app
 #wrap{margin:0 auto;max-width:720px;min-height:100dvh;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;background:#f4f5f8}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header a.game-nav{flex:none}
-h1{margin:0;font-size:clamp(15px,4.2vw,18px);font-weight:800;color:#1a2340;text-align:center;flex:1;line-height:1.2}
+header .spacer{flex:1;min-width:0}
 #lang{border:0;border-radius:999px;background:#1a2340;color:#fff;font-weight:800;padding:6px 12px;font-size:12px}
 #diff{display:flex;gap:6px;background:#fff;border:1px solid #d7dbe3;border-radius:999px;padding:3px}
 #diff button{border:0;border-radius:999px;background:transparent;color:#475569;font-weight:800;font-size:12px;padding:8px 12px;min-height:36px;cursor:pointer}
@@ -93,7 +93,7 @@ h1{margin:0;font-size:clamp(15px,4.2vw,18px);font-weight:800;color:#1a2340;text-
 <div id="wrap">
   <header>
     <a href="../menu/" id="menu" class="game-nav game-nav-light" data-game-nav>≡ Меню</a>
-    <h1 id="title">Графік світла</h1>
+    <span class="spacer" aria-hidden="true"></span>
     <button id="lang" type="button">UA</button>
   </header>
   <div id="diff" role="group" aria-label="difficulty">
