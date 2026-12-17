@@ -283,16 +283,23 @@
     return Math.max(MIN_MS, BASE_MS - (level - 1) * 70);
   }
 
+  let statsLogged = false;
+
   function endGame() {
     over = true;
     running = false;
     paused = false;
     overlayMode = 'over';
+    if (!statsLogged && window.KyivStats) {
+      statsLogged = true;
+      KyivStats.add('tetris', { lines: Math.max(0, lines | 0), runs: 1 });
+    }
     showOverlay();
     updateHud();
   }
 
   function resetGame() {
+    statsLogged = false;
     grid = emptyGrid();
     bag = [];
     nextType = null;

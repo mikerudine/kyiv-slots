@@ -252,9 +252,17 @@
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
   }
 
+  let statsLogged = false;
+
   function showResult(kind) {
     const L = T[lang];
     const r = $('result');
+    if (!statsLogged && window.KyivStats) {
+      statsLogged = true;
+      const deltas = { runs: 1 };
+      if (kind === 'win') deltas.wins = 1;
+      KyivStats.add('minesweeper', deltas);
+    }
     r.classList.add('show', kind);
     r.classList.remove(kind === 'win' ? 'lose' : 'win');
     $('resultTxt').textContent = (kind === 'win' ? L.win : L.lose) + ' — ' + (kind === 'win' ? L.winB : L.loseB);
@@ -265,6 +273,7 @@
   }
 
   function resetGame() {
+    statsLogged = false;
     applyModeDims();
     cells = Array.from({ length: ROWS * COLS }, () => ({ mine: false, open: false, flag: false, n: 0, hit: false }));
     placed = false;

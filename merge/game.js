@@ -233,6 +233,10 @@ function showOver(animate) {
   const L = T[lang];
   // Coerce so a bad test hook / NaN never paints "undefined кВт"
   if (typeof game.score !== 'number' || !Number.isFinite(game.score)) game.score = 0;
+  if (!game.statsLogged && window.KyivStats) {
+    game.statsLogged = true;
+    KyivStats.add('merge', { kw: Math.max(0, Math.round(game.score)), runs: 1 });
+  }
   best = writeBest(localStorage, BEST_KEY, game.score);
   const unit = lang === 'en' ? 'kW' : 'кВт';
   $('overScore').innerHTML = `${game.score}<small>${unit}</small>`;
@@ -317,6 +321,7 @@ window.__merge = {
     game.hold = hold;
     game.score = score;
     game.over = false;
+    game.statsLogged = false;
     hideOver();
     paint();
   },
@@ -325,6 +330,7 @@ window.__merge = {
     if (typeof score === 'number' && Number.isFinite(score)) game.score = score;
     else if (typeof game.score !== 'number' || !Number.isFinite(game.score)) game.score = 0;
     game.over = true;
+    game.statsLogged = false;
     showOver(true);
   },
   KIND,

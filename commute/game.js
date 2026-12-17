@@ -565,7 +565,19 @@
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(started && g.over);
     if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(started && g.over);
   }
-  function showEnd() { const L = T[lang]; g.won ? overlay(L.win, L.winB(g.t - START, g.money), L.again) : overlay(L.lose, L.loseB(nm(g.at)), L.again); }
+  function showEnd() {
+    if (!g.statsLogged && window.KyivStats) {
+      g.statsLogged = true;
+      const deltas = { runs: 1 };
+      if (g.won) {
+        deltas.arrivals = 1;
+        deltas.minutes = Math.max(0, (g.t - START) | 0);
+      }
+      KyivStats.add('commute', deltas);
+    }
+    const L = T[lang];
+    g.won ? overlay(L.win, L.winB(g.t - START, g.money), L.again) : overlay(L.lose, L.loseB(nm(g.at)), L.again);
+  }
   $('fullBtn').onclick = openFull; $('fullClose').onclick = () => $('full').classList.add('hidden');
   $('oBtn').onclick = () => { $('overlay').classList.add('hidden'); g = newGame(); offer(g); started = true; logStick = true; paused = false; render(); };
   $('lang').onclick = () => { lang = lang === 'ua' ? 'en' : 'ua'; localStorage.setItem('commute-lang', lang); render(); if (!$('overlay').classList.contains('hidden')) { if (!started) overlay(T[lang].startT, T[lang].startB, T[lang].go); else if (g.over) showEnd(); } };

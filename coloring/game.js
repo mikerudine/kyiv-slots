@@ -301,6 +301,10 @@
     hideNextBtn();
     stopAirAlert();
     const { total, avg, bonus } = scoreTotals();
+    if (!state.statsLogged && window.KyivStats) {
+      state.statsLogged = true;
+      KyivStats.add('coloring', { coverage: Math.max(0, total | 0), runs: 1 });
+    }
     overlay(
       T[lang].overT,
       T[lang].overB,

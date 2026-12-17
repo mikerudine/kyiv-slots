@@ -61,11 +61,12 @@ html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
 .title-strip .chrome{
   display:inline-flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;
 }
-#lang{
+#stats,#lang{
   appearance:none;border:3px solid #111;border-radius:0;background:#fff;color:#111;
   font:400 13px/1 'Russo One',sans-serif;padding:7px 11px;cursor:pointer;flex:none;
-  box-shadow:2px 2px 0 #111;min-height:36px;
+  box-shadow:2px 2px 0 #111;min-height:36px;text-decoration:none;display:inline-flex;align-items:center;
 }
+#stats:hover,#stats:focus-visible{background:#fff8c7}
 /* Shared music.js chrome embeds next to #lang — match comic header */
 .title-strip .kyiv-chrome{gap:6px}
 .title-strip .kyiv-audio-btn{
@@ -80,7 +81,7 @@ html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
 .title-strip .kyiv-audio-btn.is-off:focus-visible{background:#e2e8f0}
 @media (max-width:420px){
   .title-strip{padding:8px 8px;gap:6px}
-  #lang,.title-strip .kyiv-audio-btn{padding:6px 7px;font-size:11px}
+  #stats,#lang,.title-strip .kyiv-audio-btn{padding:6px 7px;font-size:11px}
 }
 .pick{
   margin:0;padding:6px 12px 0;font-family:Neucha,sans-serif;font-size:14px;color:#333;
@@ -289,6 +290,7 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
     <div class="title-strip" role="banner">
       <h1 id="h"></h1>
       <div class="chrome" aria-label="Controls">
+        <a id="stats" href="../stats/">Підсумки</a>
         <button type="button" id="lang">UA</button>
       </div>
     </div>
@@ -297,6 +299,7 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
   </div>
 </div>
 <script src="../shared/no-zoom.js"></script>
+<script src="../shared/stats.js"></script>
 <script src="../shared/music.js"></script>
 <script>
 const G=[
@@ -332,12 +335,13 @@ const G=[
     en:['Stack the kilowatts','Merge batteries up to the CHP, trap blackouts']},
 ];
 const T={
-  ua:{h:'Один день у Києві',sub:'Обери гру!'},
-  en:{h:'One Day in Kyiv',sub:'Pick a game!'}
+  ua:{h:'Один день у Києві',sub:'Обери гру!',stats:'Підсумки'},
+  en:{h:'One Day in Kyiv',sub:'Pick a game!',stats:'Totals'}
 };
 let lang=localStorage.getItem('menu-lang')||'ua';
 const list=document.getElementById('list');
 const langBtn=document.getElementById('lang');
+const statsLink=document.getElementById('stats');
 
 function render(){
   const L=T[lang];
@@ -345,6 +349,8 @@ function render(){
   h.textContent=L.h;
   sub.textContent=L.sub;
   langBtn.textContent=lang.toUpperCase();
+  statsLink.textContent=L.stats;
+  statsLink.setAttribute('aria-label',L.stats);
   list.innerHTML=G.map(g=>{
     const art=`assets/comic/${g.art}.webp`;
     const art600=`assets/comic/${g.art}-600.webp`;

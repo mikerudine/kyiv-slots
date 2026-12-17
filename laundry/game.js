@@ -255,6 +255,14 @@ function syncOverlay() {
   const overlay = document.getElementById('overlay');
   const stats = document.getElementById('oStats');
   if (s.over) {
+    if (!s.statsLogged && window.KyivStats) {
+      s.statsLogged = true;
+      KyivStats.add('laundry', {
+        socks: Math.max(0, s.itemsWashed | 0),
+        baskets: Math.max(0, s.basketsWashed | 0),
+        runs: 1,
+      });
+    }
     overlay.classList.remove('hidden');
     document.getElementById('oTitle').textContent =
       s.endReason === 'power' ? L.powerTitle : L.shutdownTitle;

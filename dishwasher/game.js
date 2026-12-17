@@ -356,6 +356,10 @@ function showOver() {
   overlayMode = 'over';
   const L = T[lang];
   const o = outcomeOf(game);
+  if (!game.statsLogged && window.KyivStats) {
+    game.statsLogged = true;
+    KyivStats.add('dishwasher', { dishes: Math.max(0, o.items | 0), runs: 1 });
+  }
   // Idempotent: language toggle on the over screen must not skip a level.
   if (o.win && !game.levelAdvanced) {
     game.levelAdvanced = true;

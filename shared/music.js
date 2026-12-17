@@ -56,12 +56,12 @@
     if (htmlLang.indexOf('uk') === 0 || htmlLang.indexOf('ua') === 0) return 'ua';
     try {
       var path = (location.pathname || '').replace(/\\/g, '/');
-      var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu)(?:\/|$)/);
+      var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu|stats)(?:\/|$)/);
       var pageKey = {
         menu: 'menu-lang', dogwalk: 'dogwalk-runner-lang', scooter: 'scooter-lang',
         laundry: 'laundry-lang', dishwasher: 'dishwasher-lang', dice: 'dice-lang',
         commute: 'commute-lang', coloring: 'coloring-lang', minesweeper: 'minesweeper-lang',
-        tetris: 'tetris-lang', merge: 'merge-lang',
+        tetris: 'tetris-lang', merge: 'merge-lang', stats: 'stats-lang',
       };
       if (m && pageKey[m[1]]) {
         var pageLang = localStorage.getItem(pageKey[m[1]]);
@@ -70,7 +70,7 @@
       var keys = [
         'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
         'tetris-lang', 'merge-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang',
-        'dogwalk-runner-lang', 'menu-lang',
+        'dogwalk-runner-lang', 'menu-lang', 'stats-lang',
       ];
       for (var i = 0; i < keys.length; i++) {
         var v = localStorage.getItem(keys[i]);

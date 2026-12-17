@@ -21,6 +21,7 @@
     minesweeper: 'minesweeper-lang',
     tetris: 'tetris-lang',
     merge: 'merge-lang',
+    stats: 'stats-lang',
     raycaster: 'dogwalk-lang',
   };
 
@@ -36,7 +37,7 @@
 
   function pageId() {
     var path = (location.pathname || '').replace(/\\/g, '/');
-    var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu|raycaster)(?:\/|$)/);
+    var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu|stats|raycaster)(?:\/|$)/);
     return m ? m[1] : '';
   }
 

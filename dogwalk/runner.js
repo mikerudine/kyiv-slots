@@ -170,6 +170,7 @@
   const START_LIVES = 5;
   const INVULN_HIT = 2.0;
   let distance = 0, score = 0, lives = START_LIVES;
+  let statsLogged = false;
   let running = false, dead = false, invuln = 0, shake = 0;
   let spawnAcc = 0, notifAcc = 0, notifRate = 6.5;
   const sfxDog = window.KyivSfx && KyivSfx.load
@@ -275,6 +276,7 @@
   const pauseBtn = document.getElementById('pauseBtn');
 
   function resetGame() {
+    statsLogged = false;
     lane = 1; laneF = 1; dogLaneF = 1;
     speed = SPEED0; distance = 0; score = 0; lives = START_LIVES;
     invuln = 0; spawnAcc = 0; notifAcc = 0; notifRate = 6.5; bushT = 0; nextBushAt = 1000; bushOff = 0; bushLiveBoost = 0; airAlert = false; airTimer = 6 + Math.random() * 6;
@@ -803,6 +805,10 @@
     document.getElementById('slotPhaseChip').classList.remove('show');
     document.getElementById('overlay').classList.remove('hidden');
     document.getElementById('slotMachine').hidden = true; // hide bandit under game-over copy
+    if (!statsLogged && window.KyivStats) {
+      statsLogged = true;
+      KyivStats.add('dogwalk', { meters: Math.max(0, Math.round(distance)), runs: 1 });
+    }
     applyLang();
   }
 

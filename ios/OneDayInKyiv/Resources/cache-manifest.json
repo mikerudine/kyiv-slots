@@ -1,5 +1,5 @@
 {
-  "version": 30,
+  "version": 31,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -75,8 +75,10 @@
     "shared/game-nav.js",
     "shared/music.js",
     "shared/no-zoom.js",
+    "shared/stats.js",
     "shared/zsu-donate.css",
     "shared/zsu-donate.js",
+    "stats/index.html",
     "tetris/audio/figure-roll.mp3",
     "tetris/audio/line-success.mp3",
     "tetris/game.js",

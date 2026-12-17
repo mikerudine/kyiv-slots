@@ -584,6 +584,7 @@ export function createGame(opts = {}) {
     state.running = true;
     state.over = false;
     state.endReason = null;
+    state.statsLogged = false;
     state.score = 0;
     state.itemsCollected = 0;
     state.itemsWashed = 0;

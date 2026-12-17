@@ -68,6 +68,7 @@
 
   let running = false, dead = false, paused = false;
   let time = 0, distance = 0, score = 0, lives = START_LIVES;
+  let statsLogged = false;
   let invuln = 0, shake = 0, coyote = 0;
   let input = { accel: false, brake: false, jump: false, jumpBuffered: 0 };
 
@@ -295,11 +296,16 @@
   function gameOver() {
     running = false; dead = true; paused = false;
     pauseOverlay.classList.remove('show');
+    if (!statsLogged && window.KyivStats) {
+      statsLogged = true;
+      KyivStats.add('scooter', { meters: Math.max(0, Math.round(distance)), runs: 1 });
+    }
     syncPauseBtn(); applyLang();
     document.getElementById('overlay').classList.remove('hidden');
   }
 
   function resetGame() {
+    statsLogged = false;
     running = false; dead = false; paused = false;
     pauseOverlay.classList.remove('show');
     time = 0; distance = 0; score = 0; lives = START_LIVES;

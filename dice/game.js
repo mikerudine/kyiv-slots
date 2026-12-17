@@ -28,6 +28,7 @@
   face($('dw'), 1); face($('db'), 1);
 
   let state = 'idle', lightHours = 0, lastInfo = '';
+  let statsLogged = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rnd = () => 1 + ((Math.random() * 6) | 0);
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,6 +44,7 @@
     clearResult(); $('wrap').classList.remove('done'); lastInfo = ''; $('rollInfo').textContent = ''; hour = 0;
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
     lightHours = 0;
+    statsLogged = false;
   }
   async function rollDie(el, v) {
     el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll');
@@ -87,6 +89,12 @@
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(true);
     lastGuess = g;
     const r = $('result'), L = T[lang], win = lightHours === g, diff = Math.abs(lightHours - g);
+    if (!statsLogged && window.KyivStats) {
+      statsLogged = true;
+      const deltas = { runs: 1 };
+      if (win) deltas.hits = 1;
+      KyivStats.add('dice', deltas);
+    }
     const enter = animate ? (!reduceMotion() ? ' enter' : '') : (r.classList.contains('enter') ? ' enter' : '');
     r.className = 'show ' + (win ? 'win' : 'lose') + enter;
     $('resultIcon').textContent = win ? L.winIcon : L.loseIcon;
