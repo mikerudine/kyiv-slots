@@ -92,18 +92,19 @@ html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
   grid-template-columns:1.05fr 0.95fr;
   grid-template-areas:
     "dogwalk dogwalk"
+    "metro metro"
     "scooter laundry"
     "dishwasher dice"
     "commute commute"
     "coloring mines"
     "tetris merge";
-  grid-template-rows:minmax(148px,17vw) minmax(128px,15vw) minmax(120px,14vw) minmax(128px,15vw) minmax(128px,15vw) minmax(120px,14vw);
+  grid-template-rows:minmax(148px,17vw) minmax(132px,15vw) minmax(120px,14vw) minmax(120px,14vw) minmax(128px,15vw) minmax(120px,14vw) minmax(120px,14vw);
   gap:10px;
   padding:10px;
   background:#fff;
 }
 @media (min-width:700px){
-  .spread{grid-template-rows:200px 180px 170px 180px 180px 170px;gap:12px;padding:12px}
+  .spread{grid-template-rows:200px 180px 170px 170px 180px 170px 170px;gap:12px;padding:12px}
 }
 
 a.panel{
@@ -179,6 +180,15 @@ a.panel[data-id=dogwalk]{
 a.panel[data-id=dogwalk] img{object-position:42% 70%}
 a.panel[data-id=dogwalk] .label{right:2%;top:6%;left:auto;max-width:min(72%,280px)}
 a.panel[data-id=dogwalk] .sfx{left:4%;bottom:12%;right:auto;top:auto;color:#ff5a3a;transform:rotate(-6deg)}
+
+a.panel[data-id=metro]{
+  grid-area:metro;
+  --poly:polygon(0% 0%,100% 0%,100% 88%,0% 100%);
+  --poly-in:polygon(1.2% 1.5%,98.8% 1.5%,98.8% 86%,1.2% 97.5%);
+}
+a.panel[data-id=metro] img{object-position:48% 45%}
+a.panel[data-id=metro] .label{left:3%;bottom:10%;right:auto;max-width:min(70%,300px)}
+a.panel[data-id=metro] .sfx{right:4%;top:10%;left:auto;color:#7dd3fc;transform:rotate(6deg)}
 
 a.panel[data-id=scooter]{
   grid-area:scooter;
@@ -274,6 +284,7 @@ a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rot
   a.panel[data-id=commute] .label{max-width:520px;font-size:20px}
   a.panel[data-id=dice] .sfx{font-size:22px}
   a.panel[data-id=dogwalk] .label{max-width:320px}
+  a.panel[data-id=metro] .label{max-width:340px}
   a.panel[data-id=laundry] .label{max-width:200px}
   a.panel[data-id=dishwasher] .label{max-width:200px}
   a.panel[data-id=merge] .label{max-width:200px}
@@ -306,6 +317,9 @@ const G=[
   {id:'dogwalk',h:'../dogwalk/',art:'walk',sfx:'ГРРР!',bubble:'caption',pts:'0,0 100,0 100,100 0,82',
     ua:['Прогулянка','Крути бандит — тривога, блекаут чи дощ — і гуляй'],
     en:['Dog walk','Spin the bandit — alert, blackout or rain — then walk']},
+  {id:'metro',h:'../metro/',art:'metro',sfx:'ДВЕРІ!',bubble:'caption',pts:'0,0 100,0 100,88 0,100',
+    ua:['Вагон метро','Кінцева → кінцева по схемі метро · 10 с на двері'],
+    en:['Metro car','Terminal → terminal on the real map · 10s doors']},
   {id:'scooter',h:'../scooter/',art:'scooter',sfx:'ВЖЖЖ!',bubble:'round',pts:'0,0 100,8 100,100 0,90',
     ua:['Самокат','Їдь крізь блекаути з фарою'],
     en:['Scooter','Ride through blackouts with a headlight']},

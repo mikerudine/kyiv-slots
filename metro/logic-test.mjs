@@ -1,0 +1,246 @@
+import {
+  createGame, startRound, slideLimits, hero, LEVELS,
+  blackoutShuffle, heroAligned, isSolvable, heroEscaped, clonePieces,
+  joltPieces, passengerFidget, CHAOS_FROM_LEVEL, movePiece, EVENT_KINDS,
+  tick, RIDE_SEC, DOORS_OPEN_SEC, continueJourney, reverseJourney,
+  atJourneyGoal, TERMINALS, shortestPath, compressPath, pickRandomTrip,
+  STATIONS, stationName,
+} from './logic.mjs';
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+function noOverlap(pieces) {
+  const occ = Array.from({ length: 6 }, () => Array(6).fill(null));
+  for (const p of pieces) {
+    for (let i = 0; i < p.len; i++) {
+      const r = p.axis === 'v' ? p.r + i : p.r;
+      const c = p.axis === 'h' ? p.c + i : p.c;
+      if (r < 0 || c < 0 || r >= 6 || c >= 6) throw new Error(`oob ${p.id}`);
+      if (occ[r][c]) throw new Error(`overlap ${p.id}/${occ[r][c]}`);
+      occ[r][c] = p.id;
+    }
+  }
+}
+
+function stateKey(pieces) {
+  return pieces.map((p) => `${p.id}:${p.r},${p.c}`).sort().join('|');
+}
+
+function minMoves(state, maxNodes = 200000) {
+  const meta = {
+    exitSide: state.exitSide,
+    exitIndex: state.exitIndex,
+    blackout: 'off',
+    started: true,
+    over: false,
+    doorsOpen: true,
+  };
+  const start = clonePieces(state.pieces);
+  const seen = new Map([[stateKey(start), 0]]);
+  const queue = [start];
+  let qi = 0;
+  let nodes = 0;
+  while (qi < queue.length && nodes < maxNodes) {
+    const pieces = queue[qi++];
+    const dist = seen.get(stateKey(pieces));
+    nodes++;
+    const probe = { ...meta, pieces };
+    for (const p of pieces) {
+      const { neg, pos } = slideLimits(probe, p);
+      for (const sign of [-1, 1]) {
+        const max = sign < 0 ? neg : pos;
+        for (let step = 1; step <= max; step++) {
+          const next = clonePieces(pieces);
+          const np = next.find((x) => x.id === p.id);
+          if (np.axis === 'h') np.c += sign * step;
+          else np.r += sign * step;
+          if (np.kind === 'you' && heroEscaped({ ...meta, pieces: next }, np)) {
+            return dist + 1;
+          }
+          const k = stateKey(next);
+          if (seen.has(k)) continue;
+          seen.set(k, dist + 1);
+          queue.push(next);
+        }
+      }
+    }
+  }
+  return -1;
+}
+
+for (const lvl of LEVELS) noOverlap(lvl.pieces);
+
+assert(LEVELS.length >= 5, 'need 5+ puzzle templates');
+assert(TERMINALS.length === 6, 'six Kyiv metro terminals');
+assert(STATIONS.size >= 50, 'full station set');
+
+// Real map paths
+{
+  const p = shortestPath('akademmistechko', 'lisova');
+  assert(p && p[0] === 'akademmistechko' && p[p.length - 1] === 'lisova', 'M1 end to end');
+  assert(p.includes('khreshchatyk'), 'M1 via Khreshchatyk');
+
+  const cross = shortestPath('teremky', 'lisova');
+  assert(cross && cross.includes('maidan') && cross.includes('khreshchatyk'), 'M2→M1 transfer');
+
+  const g3 = shortestPath('syrets', 'chervonyi_khutir');
+  assert(g3 && g3.includes('zoloti_vorota'), 'M3 via Zoloti Vorota');
+
+  const trip = pickRandomTrip(() => 0.2);
+  assert(trip.originId !== trip.destId, 'trip ends differ');
+  const packed = compressPath(trip.path, 6);
+  assert(packed.length >= 2 && packed.length <= trip.path.length, 'compress');
+  assert(packed[0] === trip.path[0] && packed[packed.length - 1] === trip.path[trip.path.length - 1], 'keep ends');
+}
+
+const EXPECTED_MIN = {
+  osokorky: 6,
+  pozniaky: 8,
+  khreshchatyk: 10,
+  teatralna: 9,
+  universytet: 8,
+};
+
+for (let i = 0; i < LEVELS.length; i++) {
+  const g = createGame(i, { fixed: true });
+  assert(isSolvable(g), `level ${i} (${g.levelId}) must be solvable`);
+  assert(heroAligned(g, hero(g)), `hero aligned ${g.levelId}`);
+  assert(g.chaosMode === (i >= CHAOS_FROM_LEVEL), `chaosMode ${g.levelId}`);
+  const moves = minMoves(g);
+  const expect = EXPECTED_MIN[g.levelId];
+  if (expect != null) {
+    assert(moves === expect, `${g.levelId} minMoves want ${expect}, got ${moves}`);
+  } else {
+    assert(moves >= 6, `${g.levelId} should be non-trivial, got ${moves}`);
+  }
+}
+
+const g0 = createGame(0, { fixed: true });
+startRound(g0);
+assert(g0.exitSide === 'right', 'level0 exit right');
+assert(g0.phase === 'ride' && !g0.doorsOpen, 'starts riding with doors closed');
+assert(Math.abs(g0.rideLeft - RIDE_SEC) < 0.01, 'ride length');
+assert(EVENT_KINDS.includes('shake') && EVENT_KINDS.includes('brake'), 'event kinds');
+
+{
+  const g = createGame(0, { fixed: true });
+  startRound(g);
+  const h = hero(g);
+  const { pos } = slideLimits(g, h);
+  assert(h.c + h.len - 1 + pos < 6 || !g.doorsOpen, 'no full exit while closed');
+  g.doorsOpen = true;
+  g.phase = 'doors';
+  slideLimits(g, h);
+}
+
+{
+  const g = createGame(0, { fixed: true });
+  startRound(g);
+  g.blackoutEvery = 0;
+  g.nextBlackoutIn = 999;
+  const opened = tick(g, RIDE_SEC + 0.05);
+  assert(opened.doorsOpened && g.phase === 'doors' && g.doorsOpen, 'doors open after ride');
+  assert(Math.abs(g.doorsLeft - DOORS_OPEN_SEC) < 0.2, 'door window');
+  const missed = tick(g, DOORS_OPEN_SEC + 0.05);
+  assert(missed.missedStop && g.over && !g.won, 'missed stop when doors close');
+}
+
+// Journey reverse / continue on a real compressed path
+{
+  const path = compressPath(shortestPath('heroiv_dnipra', 'chervonyi_khutir'), 6);
+  let g = createGame(0, {
+    journey: {
+      originId: path[0],
+      destId: path[path.length - 1],
+      path,
+      index: 1,
+      heading: 1,
+      stopsDone: 1,
+    },
+  });
+  assert(stationName(g.stationId, 'ua').length > 2, 'ua station name');
+  assert(!atJourneyGoal(g), 'mid-route not goal');
+  const back = reverseJourney(g, () => 0.5);
+  assert(back.journey.heading === -1, 'reversed heading');
+  assert(back.journey.index === 0, 'rode back one stop');
+  g = createGame(0, {
+    journey: {
+      originId: path[0],
+      destId: path[path.length - 1],
+      path,
+      index: path.length - 2,
+      heading: 1,
+      stopsDone: 3,
+    },
+  });
+  const fwd = continueJourney(g);
+  assert(fwd.journey.index === path.length - 1, 'continue to last');
+  assert(atJourneyGoal(fwd), 'last stop is goal');
+}
+
+const g1 = createGame(1, { fixed: true });
+startRound(g1);
+assert(g1.exitSide === 'left', 'level1 exit left');
+
+const g2 = createGame(2, { fixed: true });
+startRound(g2);
+assert(g2.exitSide === 'bottom', 'level2 exit bottom');
+assert(hero(g2).axis === 'v', 'hero vertical');
+
+const g3 = createGame(3, { fixed: true });
+assert(g3.exitSide === 'top', 'teatralna top');
+
+const g4 = createGame(4, { fixed: true });
+startRound(g4);
+assert(g4.chaosMode, 'universytet chaos');
+
+for (let i = 0; i < LEVELS.length; i++) {
+  const g = createGame(i, { fixed: true });
+  startRound(g);
+  for (let n = 0; n < 8; n++) {
+    blackoutShuffle(g, Math.random);
+    noOverlap(g.pieces);
+    assert(isSolvable(g), `blackout left unsolvable on ${g.levelId} #${n}`);
+    assert(heroAligned(g, hero(g)), 'hero still exit-aligned');
+  }
+  for (const dir of ['n', 's', 'e', 'w']) {
+    for (let n = 0; n < 4; n++) {
+      joltPieces(g, dir, Math.random);
+      noOverlap(g.pieces);
+      assert(isSolvable(g), `jolt ${dir} unsolvable on ${g.levelId} #${n}`);
+      assert(heroAligned(g, hero(g)), 'hero aligned after jolt');
+    }
+  }
+}
+
+{
+  const g = createGame(CHAOS_FROM_LEVEL, { fixed: true });
+  startRound(g);
+  for (let n = 0; n < 20; n++) {
+    passengerFidget(g, Math.random);
+    noOverlap(g.pieces);
+    assert(isSolvable(g), `fidget unsolvable #${n}`);
+  }
+  const blockers = g.pieces.filter((p) => p.kind !== 'you');
+  let moved = false;
+  for (const p of blockers) {
+    const { neg, pos } = slideLimits(g, p);
+    if (pos >= 1) {
+      movePiece(g, p.id, 1);
+      moved = true;
+      break;
+    }
+    if (neg >= 1) {
+      movePiece(g, p.id, -1);
+      moved = true;
+      break;
+    }
+  }
+  assert(moved, 'should find a move on chaos level');
+  noOverlap(g.pieces);
+  assert(isSolvable(g), 'after chaos move still solvable');
+}
+
+console.log('metro logic-test: ok');

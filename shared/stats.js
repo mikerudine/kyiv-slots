@@ -101,6 +101,20 @@
       ua: function (n) { return 'вгадав години світла ' + fmt(n) + ' ' + pluralUa(n, 'раз', 'рази', 'разів'); },
       en: function (n) { return 'nailed the power hours ' + fmt(n) + ' time' + (n === 1 ? '' : 's'); },
     },
+    {
+      id: 'metro.escapes',
+      game: 'metro',
+      metric: 'escapes',
+      ua: function (n) { return 'встиг до дверей метро ' + fmt(n) + ' ' + pluralUa(n, 'раз', 'рази', 'разів'); },
+      en: function (n) { return 'made the metro doors ' + fmt(n) + ' time' + (n === 1 ? '' : 's'); },
+    },
+    {
+      id: 'metro.trips',
+      game: 'metro',
+      metric: 'trips',
+      ua: function (n) { return 'доїхав кінцевої метро ' + fmt(n) + ' ' + pluralUa(n, 'раз', 'рази', 'разів'); },
+      en: function (n) { return 'finished a metro trip ' + fmt(n) + ' time' + (n === 1 ? '' : 's'); },
+    },
   ];
 
   function fmt(n) {

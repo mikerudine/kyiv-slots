@@ -21,6 +21,7 @@
     minesweeper: 'minesweeper-lang',
     tetris: 'tetris-lang',
     merge: 'merge-lang',
+    metro: 'metro-lang',
     stats: 'stats-lang',
     raycaster: 'dogwalk-lang',
   };
@@ -37,7 +38,7 @@
 
   function pageId() {
     var path = (location.pathname || '').replace(/\\/g, '/');
-    var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|menu|stats|raycaster)(?:\/|$)/);
+    var m = path.match(/\/(dogwalk|scooter|laundry|dishwasher|dice|commute|coloring|minesweeper|tetris|merge|metro|menu|stats|raycaster)(?:\/|$)/);
     return m ? m[1] : '';
   }
 
@@ -50,7 +51,7 @@
       var preferred = id && PAGE_LANG_KEY[id] ? [PAGE_LANG_KEY[id]] : [];
       var keys = preferred.concat([
         'commute-lang', 'dice-lang', 'coloring-lang', 'minesweeper-lang',
-        'tetris-lang', 'merge-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang',
+        'tetris-lang', 'merge-lang', 'metro-lang', 'laundry-lang', 'dishwasher-lang', 'scooter-lang',
         'dogwalk-runner-lang', 'menu-lang',
       ]);
       for (var i = 0; i < keys.length; i++) {
