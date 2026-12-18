@@ -1,77 +1,143 @@
 /* One Day in Kyiv — metro car Unblock Me on the real Kyiv Metro map */
 import {
   createGame, selectPiece, movePiece, clampDragDelta,
-  startRound, tick, hero, slideLimits, exitLabel,
+  startRound, tick, hero, slideLimits, exitLabel, scatterPieces,
   continueJourney, reverseJourney, atJourneyGoal, hasMoreStops,
-  stationName, LINES, journeyGoalId,
+  stationName, STATIONS, LINES, WHEEL_ORDER, journeyGoalId, clearKind,
+  isLineChangeNext, peekNextStationId,
 } from './logic.mjs';
 import { drawScene, hitPiece, computeLayout } from './draw.mjs';
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d', { alpha: false });
 
+const LINE_NAME = {
+  ua: { m1: 'червона', m2: 'синя', m3: 'зелена' },
+  en: { m1: 'red', m2: 'blue', m3: 'green' },
+};
+
 const I18N = {
   ua: {
     title: 'Вагон метро',
-    hint: (side, chaos, phase) => {
-      if (phase === 'doors') return `ДВЕРІ ВІДКРИТІ · виходь ${exitLabel(side, 'ua')} · 5 секунд!`;
-      return chaos
-        ? `Їдемо · двері ${exitLabel(side, 'ua')} · після ходу хтось їде сам 😈`
-        : `30 с — розгрібай шлях до дверей ${exitLabel(side, 'ua')}. Потім 5 с на вихід!`;
+    hint: (side, chaos, phase, transfer) => {
+      if (phase === 'doors') {
+        return transfer
+          ? `ДВЕРІ · 5 с · ПЕРЕСАДКА! Вийди ${exitLabel(side, 'ua')} по-справжньому`
+          : `ДВЕРІ · 5 с · випусти пасажирів ${exitLabel(side, 'ua')} (сам ще їдеш)`;
+      }
+      return transfer
+        ? `Увага · пересадка · двері ${exitLabel(side, 'ua')} — треба реально вийти`
+        : chaos
+          ? `Знову в кінці вагона · двері ${exitLabel(side, 'ua')} · хтось їде сам`
+          : `30 с — до дверей ${exitLabel(side, 'ua')}, випустити людей. Потім 5 с.`;
     },
     phaseRide: 'Їдемо',
-    phaseDoors: 'ДВЕРІ',
+    phaseDoors: 'ВИПУСК',
+    phaseTransfer: 'ПЕРЕСАДКА',
     start: 'Поїхали',
+    spin: 'Крутити!',
+    spinning: '…',
+    spinAgain: 'Крутити ще',
     again: 'Новий маршрут',
-    next: 'Далі по гілці',
+    transferBtn: 'На іншу гілку',
     back: 'Їдемо назад',
+    arrowStart: 'Старт',
+    arrowEnd: 'Кінець',
+    wheelIntro:
+      'Колесо фортуни крутить квиток: стрілка зверху — звідки, знизу — куди.\nНавпроти ніколи не стоять кінцеві однієї гілки.',
+    wheelResult: (from, to) => `Квиток: ${from} → ${to}`,
     pause: 'Пауза',
     pauseBody: 'Торкніться, щоб продовжити',
-    winTitle: 'Молодець!',
-    winTripTitle: 'Доїхав!',
+    winTripTitle: 'Своя зупинка!',
+    transferTitle: 'Пересадка!',
     loseTitle: 'Проїхав зупинку',
-    winBody: (moves, nextName) => `Вийшов · ${moves} рухів → далі ${nextName}`,
-    winTripBody: (moves, dest) => `Кінцева ${dest} · ${moves} рухів на цій станції`,
+    winTripBody: (moves, dest) =>
+      `${dest} — нарешті виходиш сам · ${moves} рухів.\nКвиток погашено.`,
+    transferBody: (here, next, line) =>
+      `${here}: вийшов по-справжньому.\nДалі пішки на ${next} (${line} гілка).`,
     loseBody: (moves, nextName, back) => back
-      ? `Двері зачинилися · ${moves} рухів. Поїзд розвертається → ${nextName}`
-      : `Двері зачинилися · ${moves} рухів. Знову ${nextName}`,
-    nowHere: (here, n, total) => `Зараз: ${here}`,
-    nowMeta: (n, total, next, back) => back
-      ? `зупинка ${n}/${total} · назад до ${next}`
-      : `зупинка ${n}/${total} · далі ${next}`,
+      ? `Двері зачинилися · ${moves} рухів.\nПоїзд розвертається → ${nextName}`
+      : `Двері зачинилися · ${moves} рухів.\nЗнову тиснява на ${nextName}`,
+    flashLetOff: 'Випустив пасажирів',
+    flashReboard: 'Заходиш першим…',
+    flashShove: 'Натовп заштовхує тебе в кінець!',
+    flashNext: (name) => `Далі: ${name}`,
+    flashTransferSoonTitle: (name) => `ПЕРЕСАДКА · ${name}`,
+    flashTransferSoonBody: (line) => `Треба реально вийти → ${line} гілка`,
+    nowHere: (here) => `Зараз: ${here}`,
+    nowMeta: (n, total, next, back, transfer) => {
+      const mark = transfer ? ' · ПЕРЕСАДКА' : '';
+      return back
+        ? `зупинка ${n}/${total} · назад до ${next}${mark}`
+        : `зупинка ${n}/${total} · далі ${next}${mark}`;
+    },
     moves: (n) => `Ходи: ${n}`,
-    overlayBody: (from, to, stops) => `Квиток: ${from} → ${to}\nЗупинки: ${stops}\n\n30 с їдете, 5 с двері. Тряска розкидає всіх навмання — і тебе теж. Не встиг — їдеш назад.`,
+    overlayBody: (from, to, stops) =>
+      `Квиток: ${from} → ${to}\nЗупинки: ${stops}\n\n` +
+      `На звичайній зупинці: виходь лише випустити людей, потім знову в кінець вагона.\n` +
+      `На пересадці й кінцевій — виходь по-справжньому (це оголосимо).\n` +
+      `Не встиг — поїзд їде назад.`,
   },
   en: {
     title: 'Metro car',
-    hint: (side, chaos, phase) => {
-      if (phase === 'doors') return `DOORS OPEN · exit ${exitLabel(side, 'en')} · 5 seconds!`;
-      return chaos
-        ? `Riding · doors ${exitLabel(side, 'en')} · someone fidgets after each move 😈`
-        : `30s — clear a path to doors ${exitLabel(side, 'en')}. Then 5s to exit!`;
+    hint: (side, chaos, phase, transfer) => {
+      if (phase === 'doors') {
+        return transfer
+          ? `DOORS · 5s · TRANSFER! Exit ${exitLabel(side, 'en')} for real`
+          : `DOORS · 5s · let passengers off ${exitLabel(side, 'en')} (you keep riding)`;
+      }
+      return transfer
+        ? `Transfer stop · doors ${exitLabel(side, 'en')} — you leave for real`
+        : chaos
+          ? `Back at the rear · doors ${exitLabel(side, 'en')} · someone fidgets`
+          : `30s — to the doors ${exitLabel(side, 'en')} to let people off. Then 5s.`;
     },
     phaseRide: 'Riding',
-    phaseDoors: 'DOORS',
+    phaseDoors: 'LET OFF',
+    phaseTransfer: 'TRANSFER',
     start: 'Ride',
+    spin: 'Spin!',
+    spinning: '…',
+    spinAgain: 'Spin again',
     again: 'New route',
-    next: 'Continue',
+    transferBtn: 'Change line',
     back: 'Ride back',
+    arrowStart: 'Start',
+    arrowEnd: 'End',
+    wheelIntro:
+      'Fortune wheel picks your ticket: top arrow is origin, bottom is destination.\nOpposite wedges are never the same line.',
+    wheelResult: (from, to) => `Ticket: ${from} → ${to}`,
     pause: 'Paused',
     pauseBody: 'Tap to resume',
-    winTitle: 'Nice!',
-    winTripTitle: 'You made it!',
-    loseTitle: 'Missed your stop',
-    winBody: (moves, nextName) => `Out · ${moves} moves → next ${nextName}`,
-    winTripBody: (moves, dest) => `Terminal ${dest} · ${moves} moves here`,
+    winTripTitle: 'Your stop!',
+    transferTitle: 'Transfer!',
+    loseTitle: 'Missed the stop',
+    winTripBody: (moves, dest) =>
+      `${dest} — you finally leave for real · ${moves} moves.\nTicket done.`,
+    transferBody: (here, next, line) =>
+      `${here}: you exit for real.\nWalk to ${next} (${line} line).`,
     loseBody: (moves, nextName, back) => back
-      ? `Doors closed · ${moves} moves. Train turns around → ${nextName}`
-      : `Doors closed · ${moves} moves. Again at ${nextName}`,
+      ? `Doors closed · ${moves} moves.\nTrain turns around → ${nextName}`
+      : `Doors closed · ${moves} moves.\nCrowd again at ${nextName}`,
+    flashLetOff: 'Passengers off',
+    flashReboard: 'You board first…',
+    flashShove: 'Crowd shoves you to the back!',
+    flashNext: (name) => `Next: ${name}`,
+    flashTransferSoonTitle: (name) => `TRANSFER · ${name}`,
+    flashTransferSoonBody: (line) => `Leave for real → ${line} line`,
     nowHere: (here) => `Now: ${here}`,
-    nowMeta: (n, total, next, back) => back
-      ? `stop ${n}/${total} · back to ${next}`
-      : `stop ${n}/${total} · next ${next}`,
+    nowMeta: (n, total, next, back, transfer) => {
+      const mark = transfer ? ' · TRANSFER' : '';
+      return back
+        ? `stop ${n}/${total} · back to ${next}${mark}`
+        : `stop ${n}/${total} · next ${next}${mark}`;
+    },
     moves: (n) => `Moves: ${n}`,
-    overlayBody: (from, to, stops) => `Ticket: ${from} → ${to}\nStops: ${stops}\n\n30s ride, 5s doors. Shakes scatter everyone at random — you too. Miss it — you ride back.`,
+    overlayBody: (from, to, stops) =>
+      `Ticket: ${from} → ${to}\nStops: ${stops}\n\n` +
+      `Normal stop: step out only to let people off, then get shoved to the back again.\n` +
+      `Transfer and terminal: leave for real (we’ll announce it).\n` +
+      `Miss the doors — the train rides back.`,
   },
 };
 
@@ -110,6 +176,19 @@ let paused = false;
 let doorOpen = 0;
 let lastTs = 0;
 let drag = null;
+/** Blocks input while let-off → reboard cinematic runs */
+let transitioning = false;
+let flashTimer = 0;
+let transferAnnounced = false;
+
+/** Pre-game fortune wheel (like dogwalk slot) */
+let wheelReady = false;
+let wheelSpinning = false;
+let wheelOriginId = null;
+let wheelDestId = null;
+/** Absolute rotation deg of #metroWheel (keeps spinning cumulative) */
+let wheelRotation = 0;
+let wheelBuilt = false;
 
 const els = {
   hint: document.getElementById('hint'),
@@ -130,20 +209,188 @@ const els = {
   oTitle: document.getElementById('oTitle'),
   oBody: document.getElementById('oBody'),
   oBtn: document.getElementById('oBtn'),
+  spinAgainBtn: document.getElementById('spinAgainBtn'),
+  wheelWrap: document.getElementById('wheelWrap'),
+  metroWheel: document.getElementById('metroWheel'),
+  wheelLabels: document.getElementById('wheelLabels'),
+  wheelMsg: document.getElementById('wheelMsg'),
+  arrowStartLab: document.getElementById('arrowStartLab'),
+  arrowEndLab: document.getElementById('arrowEndLab'),
   pauseOverlay: document.getElementById('pauseOverlay'),
   pauseTitle: document.getElementById('pauseTitle'),
   pauseBody: document.getElementById('pauseBody'),
+  flash: document.getElementById('flash'),
+  flashTitle: document.getElementById('flashTitle'),
+  flashBody: document.getElementById('flashBody'),
 };
+
+function shortStationName(id) {
+  const full = stationName(id, lang);
+  // Keep readable on the wedge
+  if (full.length <= 14) return full;
+  return full.replace(/\s+/g, ' ').slice(0, 13) + '…';
+}
+
+function ensureWheelLabels() {
+  if (wheelBuilt || !els.wheelLabels) return;
+  els.wheelLabels.innerHTML = '';
+  // Wedge centers: conic from -30deg, each 60deg → centers at 0,60,120,...
+  WHEEL_ORDER.forEach((id, i) => {
+    const lab = document.createElement('div');
+    lab.className = 'metro-wheel-lab';
+    lab.dataset.id = id;
+    const angle = i * 60; // center of wedge i (0° = top / start arrow)
+    lab.style.transform =
+      `translate(-50%, -50%) rotate(${angle}deg) translateY(-78px) rotate(${-angle}deg)`;
+    lab.textContent = shortStationName(id);
+    els.wheelLabels.appendChild(lab);
+  });
+  wheelBuilt = true;
+}
+
+function refreshWheelLabelsLang() {
+  if (!els.wheelLabels) return;
+  els.wheelLabels.querySelectorAll('.metro-wheel-lab').forEach((lab) => {
+    lab.textContent = shortStationName(lab.dataset.id);
+  });
+}
+
+function resetWheelUi() {
+  wheelReady = false;
+  wheelSpinning = false;
+  wheelOriginId = null;
+  wheelDestId = null;
+  if (els.wheelMsg) {
+    els.wheelMsg.hidden = true;
+    els.wheelMsg.textContent = '';
+    els.wheelMsg.classList.remove('ready');
+  }
+  if (els.spinAgainBtn) els.spinAgainBtn.hidden = true;
+}
+
+function showTicketWheel(visible) {
+  ensureWheelLabels();
+  if (els.wheelWrap) els.wheelWrap.hidden = !visible;
+  if (!visible && els.wheelMsg) els.wheelMsg.hidden = true;
+  if (!visible && els.spinAgainBtn) els.spinAgainBtn.hidden = true;
+}
+
+function spinFortuneWheel() {
+  if (wheelSpinning) return;
+  ensureWheelLabels();
+  wheelSpinning = true;
+  wheelReady = false;
+  const L = t();
+  els.oBtn.textContent = L.spinning;
+  els.oBtn.disabled = true;
+  if (els.spinAgainBtn) {
+    els.spinAgainBtn.hidden = true;
+    els.spinAgainBtn.disabled = true;
+  }
+  if (els.wheelMsg) {
+    els.wheelMsg.hidden = false;
+    els.wheelMsg.classList.remove('ready');
+    els.wheelMsg.textContent = L.spinning;
+  }
+
+  // Pick which wedge lands under the TOP arrow (start).
+  // Wedge i center is at i*60° in wheel-local coords; top arrow is at -90° screen...
+  // Our labels use angle i*60 with 0 = up (after rotate). conic from -30deg → wedge0 center at 0° = up.
+  // So rotation R means local angle θ appears at screen angle θ+R.
+  // Top (start) wants local index S at 0° → R ≡ -S*60 (mod 360)
+  // Bottom (end) is +180° from top → index (S+3)%6.
+  const startIdx = (Math.random() * WHEEL_ORDER.length) | 0;
+  const endIdx = (startIdx + 3) % WHEEL_ORDER.length;
+  const targetMod = ((-startIdx * 60) % 360 + 360) % 360;
+  const currentMod = ((wheelRotation % 360) + 360) % 360;
+  let delta = targetMod - currentMod;
+  if (delta <= 0) delta += 360;
+  const extraTurns = 4 + ((Math.random() * 3) | 0);
+  wheelRotation += delta + extraTurns * 360;
+
+  els.metroWheel.classList.add('spinning');
+  els.metroWheel.style.transform = `rotate(${wheelRotation}deg)`;
+
+  let settled = false;
+  const onEnd = () => {
+    if (settled) return;
+    settled = true;
+    els.metroWheel.removeEventListener('transitionend', onEnd);
+    els.metroWheel.classList.remove('spinning');
+    wheelOriginId = WHEEL_ORDER[startIdx];
+    wheelDestId = WHEEL_ORDER[endIdx];
+    wheelSpinning = false;
+    wheelReady = true;
+    els.oBtn.disabled = false;
+    els.oBtn.textContent = L.start;
+    els.oBtn.dataset.mode = 'start';
+    if (els.spinAgainBtn) {
+      els.spinAgainBtn.hidden = false;
+      els.spinAgainBtn.disabled = false;
+      els.spinAgainBtn.textContent = L.spinAgain;
+    }
+    if (els.wheelMsg) {
+      els.wheelMsg.hidden = false;
+      els.wheelMsg.classList.add('ready');
+      els.wheelMsg.textContent = L.wheelResult(
+        routeLabel(wheelOriginId),
+        routeLabel(wheelDestId),
+      );
+    }
+  };
+  els.metroWheel.addEventListener('transitionend', onEnd);
+  setTimeout(onEnd, 2900);
+}
+
+function lineLabel(lineId) {
+  return (LINE_NAME[lang] && LINE_NAME[lang][lineId]) || lineId || '';
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function showFlash(title, body = '', kind = '') {
+  clearTimeout(flashTimer);
+  els.flashTitle.textContent = title;
+  els.flashBody.textContent = body;
+  els.flash.classList.remove('transfer', 'miss');
+  if (kind) els.flash.classList.add(kind);
+  els.flash.classList.add('show');
+}
+
+function hideFlash() {
+  clearTimeout(flashTimer);
+  els.flash.classList.remove('show', 'transfer', 'miss');
+}
+
+function flashBrief(title, body = '', kind = '', ms = 900) {
+  showFlash(title, body, kind);
+  return new Promise((resolve) => {
+    flashTimer = setTimeout(() => {
+      hideFlash();
+      resolve();
+    }, ms);
+  });
+}
 
 function lineDot() {
   const line = state.stationLine && LINES[state.stationLine];
   return line ? line.color : '#94a3b8';
 }
 
+function stationLineOf(id) {
+  return STATIONS.get(id)?.line || null;
+}
+
 function formatStopsList(j) {
   if (!j?.path?.length) return '';
   return j.path.map((id, i) => {
-    const name = routeLabel(id);
+    let name = routeLabel(id);
+    const next = j.path[i + 1];
+    const transferHere = next && stationLineOf(id) && stationLineOf(next)
+      && stationLineOf(id) !== stationLineOf(next);
+    if (transferHere) name = `⇄${name}`;
     if (i === j.index) return `【${name}】`;
     return name;
   }).join(' → ');
@@ -165,38 +412,63 @@ function refreshRouteCard() {
   els.routeArrow.classList.toggle('back', back);
   const n = j.index + 1;
   const total = j.path.length;
-  const goal = journeyGoalId(state);
-  const nextId = (() => {
-    const ni = j.index + j.heading;
-    if (ni >= 0 && ni < j.path.length) return j.path[ni];
-    return goal;
-  })();
+  const nextId = peekNextStationId(state) || journeyGoalId(state);
+  const transfer = isLineChangeNext(state);
   els.routeNow.innerHTML =
     `<span class="here">${L.nowHere(routeLabel(state.stationId))}</span>` +
-    `<span class="meta">${L.nowMeta(n, total, routeLabel(nextId), back)}</span>`;
+    `<span class="meta">${L.nowMeta(n, total, routeLabel(nextId), back, transfer)}</span>`;
   els.routeStops.textContent = formatStopsList(j);
 }
 
 function applyLang() {
   const L = t();
   document.title = L.title + ' · One Day in Kyiv';
-  els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase);
+  const transfer = isLineChangeNext(state);
+  els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase, transfer);
   els.lang.textContent = lang.toUpperCase();
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
   els.pauseTitle.textContent = L.pause;
   els.pauseBody.textContent = L.pauseBody;
+  if (els.arrowStartLab) els.arrowStartLab.textContent = L.arrowStart;
+  if (els.arrowEndLab) els.arrowEndLab.textContent = L.arrowEnd;
+  refreshWheelLabelsLang();
+  if (els.spinAgainBtn) els.spinAgainBtn.textContent = L.spinAgain;
   refreshHud();
-  if (!state.started || state.over) showOverlay();
+  if (transitioning) return;
+  if (!state.started || shouldShowOverlay()) showOverlay();
+  else if (wheelReady && els.wheelMsg && wheelOriginId) {
+    els.wheelMsg.textContent = L.wheelResult(routeLabel(wheelOriginId), routeLabel(wheelDestId));
+  }
+}
+
+function shouldShowOverlay() {
+  if (!state.over) return false;
+  if (!state.won) return true; // missed stop
+  const kind = clearKind(state);
+  return kind === 'final' || kind === 'transfer';
+}
+
+function recordEscapeStats() {
+  if (state._statsWrote || !window.KyivStats) return;
+  state._statsWrote = true;
+  try {
+    KyivStats.add('metro', {
+      escapes: 1,
+      trips: state.tripComplete ? 1 : 0,
+    });
+  } catch (_) {}
 }
 
 function refreshHud() {
   const L = t();
   const doors = state.phase === 'doors';
-  els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase);
+  const transfer = isLineChangeNext(state);
+  els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase, transfer);
   refreshRouteCard();
   els.moves.textContent = L.moves(state.moves);
-  els.phase.textContent = doors ? L.phaseDoors : L.phaseRide;
+  if (doors && transfer) els.phase.textContent = L.phaseTransfer;
+  else els.phase.textContent = doors ? L.phaseDoors : L.phaseRide;
   els.phase.classList.toggle('doors', doors);
   els.timer.textContent = fmtTime(state.timeLeft);
   const ratio = state.timeMax > 0 ? state.timeLeft / state.timeMax : 0;
@@ -208,33 +480,65 @@ function refreshHud() {
   els.fill.classList.toggle('warn', warn && !danger);
   els.fill.classList.toggle('danger', danger);
   els.timerBlock.classList.toggle('doors', doors);
-  els.pauseBtn.classList.toggle('hidden', !state.started || state.over);
+  els.pauseBtn.classList.toggle('hidden', !state.started || state.over || transitioning);
 }
 
 function showOverlay() {
   const L = t();
   els.overlay.classList.remove('hidden');
+  hideFlash();
+  els.oBtn.disabled = wheelSpinning;
   if (!state.started) {
+    // Fortune wheel ticket pick (pre-ride)
     els.oTitle.textContent = L.title;
-    const j = state.journey;
-    els.oBody.textContent = L.overlayBody(
-      routeLabel(j?.originId),
-      routeLabel(j?.destId),
-      j?.path?.map((id) => routeLabel(id)).join(' → ') || '',
-    );
-    els.oBtn.textContent = L.start;
-    els.oBtn.dataset.mode = 'start';
-  } else if (state.won && state.tripComplete) {
+    els.oBody.textContent = L.wheelIntro;
+    showTicketWheel(true);
+    if (els.arrowStartLab) els.arrowStartLab.textContent = L.arrowStart;
+    if (els.arrowEndLab) els.arrowEndLab.textContent = L.arrowEnd;
+    if (wheelReady && wheelOriginId && wheelDestId) {
+      els.oBtn.textContent = L.start;
+      els.oBtn.dataset.mode = 'start';
+      if (els.spinAgainBtn) {
+        els.spinAgainBtn.hidden = false;
+        els.spinAgainBtn.textContent = L.spinAgain;
+      }
+      if (els.wheelMsg) {
+        els.wheelMsg.hidden = false;
+        els.wheelMsg.classList.add('ready');
+        els.wheelMsg.textContent = L.wheelResult(
+          routeLabel(wheelOriginId),
+          routeLabel(wheelDestId),
+        );
+      }
+    } else {
+      els.oBtn.textContent = wheelSpinning ? L.spinning : L.spin;
+      els.oBtn.dataset.mode = 'spin';
+      if (els.spinAgainBtn) els.spinAgainBtn.hidden = true;
+      if (els.wheelMsg && !wheelSpinning) {
+        els.wheelMsg.hidden = true;
+        els.wheelMsg.classList.remove('ready');
+      }
+    }
+  } else if (state.won && clearKind(state) === 'final') {
+    showTicketWheel(false);
+    resetWheelUi();
     els.oTitle.textContent = L.winTripTitle;
     els.oBody.textContent = L.winTripBody(state.moves, routeLabel(state.stationId));
     els.oBtn.textContent = L.again;
     els.oBtn.dataset.mode = 'new';
-  } else if (state.won) {
-    els.oTitle.textContent = L.winTitle;
-    els.oBody.textContent = L.winBody(state.moves, peekNextStationName(state, false));
-    els.oBtn.textContent = L.next;
+  } else if (state.won && clearKind(state) === 'transfer') {
+    showTicketWheel(false);
+    const nextId = peekNextStationId(state);
+    els.oTitle.textContent = L.transferTitle;
+    els.oBody.textContent = L.transferBody(
+      routeLabel(state.stationId),
+      routeLabel(nextId),
+      lineLabel(stationLineOf(nextId)),
+    );
+    els.oBtn.textContent = L.transferBtn;
     els.oBtn.dataset.mode = 'next';
-  } else {
+  } else if (!state.won) {
+    showTicketWheel(false);
     els.oTitle.textContent = L.loseTitle;
     const nextName = peekNextStationName(state, true);
     const willMove = state.journey && (() => {
@@ -245,30 +549,28 @@ function showOverlay() {
     els.oBody.textContent = L.loseBody(state.moves, nextName, willMove);
     els.oBtn.textContent = L.back;
     els.oBtn.dataset.mode = 'back';
+  } else {
+    // letOff should not reach overlay — hide as safety
+    hideOverlay();
+    return;
   }
   if (typeof setZsuDonateVisible === 'function') {
     try { setZsuDonateVisible(!!state.over); } catch (_) {}
   }
-  if (state.won && !state._statsWrote && window.KyivStats) {
-    state._statsWrote = true;
-    try {
-      KyivStats.add('metro', {
-        escapes: 1,
-        trips: state.tripComplete ? 1 : 0,
-      });
-    } catch (_) {}
-  }
+  if (state.won) recordEscapeStats();
 }
 
 function hideOverlay() {
   els.overlay.classList.add('hidden');
+  showTicketWheel(false);
 }
 
-function beginState(next) {
+function beginState(next, { autoStart = true } = {}) {
   state = next;
   doorOpen = 0;
   drag = null;
-  startRound(state);
+  transferAnnounced = false;
+  if (autoStart) startRound(state);
   if (layout) {
     layout = computeLayout(layout.W, layout.H, state.exitSide);
     layout._exitSide = state.exitSide;
@@ -276,6 +578,57 @@ function beginState(next) {
   hideOverlay();
   applyLang();
   paint();
+  if (autoStart && isLineChangeNext(state)) maybeAnnounceTransfer();
+}
+
+function maybeAnnounceTransfer() {
+  if (transferAnnounced || transitioning || !isLineChangeNext(state)) return;
+  transferAnnounced = true;
+  const L = t();
+  const nextId = peekNextStationId(state);
+  flashBrief(
+    L.flashTransferSoonTitle(routeLabel(state.stationId)),
+    L.flashTransferSoonBody(lineLabel(stationLineOf(nextId))),
+    'transfer',
+    1600,
+  );
+}
+
+async function playLetOffTransition() {
+  if (transitioning) return;
+  transitioning = true;
+  hideOverlay();
+  const L = t();
+  const nextName = peekNextStationName(state, false);
+  recordEscapeStats();
+
+  await flashBrief(L.flashLetOff, '', '', 850);
+  doorOpen = Math.max(doorOpen, 0.85);
+  paint();
+  await sleep(280);
+  await flashBrief(L.flashReboard, '', '', 700);
+
+  beginState(continueJourney(state), { autoStart: true });
+  // Visual shove: scatter once and shake
+  scatterPieces(state);
+  state.shake = Math.max(state.shake || 0, 0.9);
+  paint();
+  await flashBrief(L.flashShove, L.flashNext(nextName), '', 1100);
+  state.shake = 0;
+  transitioning = false;
+  refreshHud();
+  paint();
+  if (isLineChangeNext(state)) maybeAnnounceTransfer();
+}
+
+function onClearedStop() {
+  const kind = clearKind(state);
+  if (kind === 'letOff') {
+    playLetOffTransition();
+    return;
+  }
+  // transfer or final — plaque
+  showOverlay();
 }
 
 function resize() {
@@ -319,7 +672,7 @@ function pointerPos(e) {
 }
 
 function onDown(e) {
-  if (!state.started || state.over || paused || !layout || state.blackout !== 'off') return;
+  if (!state.started || state.over || paused || transitioning || !layout || state.blackout !== 'off') return;
   e.preventDefault();
   const { x, y } = pointerPos(e);
   const p = hitPiece(state, layout.boardX, layout.boardY, layout.cell, x, y);
@@ -378,7 +731,7 @@ function onUp(e) {
     const res = movePiece(state, p.id, d);
     if (res.escaped) {
       doorOpen = 0.2;
-      showOverlay();
+      onClearedStop();
     }
   }
   refreshHud();
@@ -388,12 +741,15 @@ function onUp(e) {
 function loop(ts) {
   const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0;
   lastTs = ts;
-  if (state.started && !state.over && !paused) {
+  if (state.started && !state.over && !paused && !transitioning) {
     const before = state.over;
     const ev = tick(state, dt);
     if (ev.blackoutStarted || ev.shuffled || ev.doorsOpened) drag = null;
-    if (ev.doorsOpened) doorOpen = 0.15;
-    if (!before && state.over) showOverlay();
+    if (ev.doorsOpened) {
+      doorOpen = 0.15;
+      if (isLineChangeNext(state)) maybeAnnounceTransfer();
+    }
+    if (!before && state.over && !state.won) showOverlay();
     refreshHud();
   }
   if (layout && layout._exitSide !== state.exitSide) {
@@ -415,16 +771,35 @@ els.lang.addEventListener('click', () => {
 
 els.oBtn.addEventListener('click', () => {
   const mode = els.oBtn.dataset.mode || 'start';
+  if (mode === 'spin') {
+    spinFortuneWheel();
+    return;
+  }
   if (mode === 'start') {
-    startRound(state);
-    hideOverlay();
-    applyLang();
-    paint();
+    if (!wheelReady || !wheelOriginId || !wheelDestId) {
+      spinFortuneWheel();
+      return;
+    }
+    beginState(createGame(0, { originId: wheelOriginId, destId: wheelDestId }));
+    resetWheelUi();
     return;
   }
   if (mode === 'next') beginState(continueJourney(state));
   else if (mode === 'back') beginState(reverseJourney(state));
-  else beginState(createGame());
+  else {
+    // New route → back to fortune wheel
+    state = createGame();
+    doorOpen = 0;
+    resetWheelUi();
+    showOverlay();
+    refreshHud();
+    paint();
+  }
+});
+
+els.spinAgainBtn?.addEventListener('click', () => {
+  if (wheelSpinning || state.started) return;
+  spinFortuneWheel();
 });
 
 els.pauseBtn.addEventListener('click', () => {
@@ -454,8 +829,25 @@ requestAnimationFrame(loop);
 
 window.__metro = {
   state: () => state,
-  reset: () => { state = createGame(); doorOpen = 0; showOverlay(); refreshHud(); paint(); },
-  start: () => { startRound(state); hideOverlay(); refreshHud(); },
+  reset: () => {
+    state = createGame();
+    doorOpen = 0;
+    resetWheelUi();
+    showOverlay();
+    refreshHud();
+    paint();
+  },
+  start: () => {
+    if (wheelOriginId && wheelDestId) {
+      beginState(createGame(0, { originId: wheelOriginId, destId: wheelDestId }));
+    } else {
+      startRound(state);
+      hideOverlay();
+      refreshHud();
+    }
+  },
+  spin: () => spinFortuneWheel(),
+  wheel: () => ({ originId: wheelOriginId, destId: wheelDestId, ready: wheelReady }),
   move: (id, d) => movePiece(state, id, d),
   limits: (id) => {
     const p = state.pieces.find((x) => x.id === id);

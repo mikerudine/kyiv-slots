@@ -3,7 +3,7 @@
  * Thick ink outlines, flat fills, readable silhouettes — not fillRect primitives.
  */
 
-import { SIZE, cellsOf } from './logic.mjs';
+import { SIZE, cellsOf, isLineChangeNext } from './logic.mjs';
 
 const INK = '#1a1520';
 const FLOOR = '#c4b8a8';
@@ -450,7 +450,12 @@ function drawDoorsPhaseBanner(ctx, layout, state, lang = 'ua') {
   ctx.font = `900 ${Math.max(14, Math.floor(cell * 0.36))}px system-ui,sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(lang === 'en' ? 'DOORS OPEN — GO!' : 'ДВЕРІ ВІДКРИТІ — ВИХОДИ!', W * 0.5, H * 0.11);
+  const transfer = isLineChangeNext(state);
+  if (transfer) ctx.fillStyle = '#7dd3fc';
+  const banner = transfer
+    ? (lang === 'en' ? 'TRANSFER — EXIT FOR REAL!' : 'ПЕРЕСАДКА — ВИЙДИ ПО-СПРАВЖНЬОМУ!')
+    : (lang === 'en' ? 'DOORS — LET THEM OFF!' : 'ДВЕРІ — ВИПУСТИ ПАСАЖИРІВ!');
+  ctx.fillText(banner, W * 0.5, H * 0.11);
   ctx.restore();
 }
 

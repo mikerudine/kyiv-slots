@@ -1,17 +1,18 @@
 /**
- * Kyiv metro car — Rush Hour / Unblock Me on the real Kyiv Metro map.
- * Random terminal → terminal trip; miss a stop and the train turns around.
- * Jolts can throw YOU away from the doors.
+ * Kyiv metro car — Rush Hour on the real Kyiv Metro map.
+ * Ticket: terminal → terminal. At every stop you must reach the doors to
+ * briefly step out and let passengers off, then reboard and get shoved to
+ * the rear again. Miss the door window and the train leaves / turns around.
  */
 
 import {
   pickRandomTrip, compressPath, stationName, STATIONS, LINES, TERMINALS,
-  shortestPath, isTransferHub,
+  shortestPath, isTransferHub, WHEEL_ORDER,
 } from './map.mjs';
 
 export {
   stationName, STATIONS, LINES, TERMINALS, shortestPath, isTransferHub,
-  pickRandomTrip, compressPath,
+  pickRandomTrip, compressPath, WHEEL_ORDER,
 } from './map.mjs';
 
 export const SIZE = 6;
@@ -219,6 +220,32 @@ export function createGame(levelIndex = 0, opts = {}) {
     });
   }
 
+  if (opts.originId && opts.destId && opts.originId !== opts.destId) {
+    const full = shortestPath(opts.originId, opts.destId);
+    if (full && full.length >= 2) {
+      let path = compressPath(full, 5 + ((rng() * 3) | 0));
+      if (path[0] !== opts.originId) {
+        path = [opts.originId, ...path.filter((id) => id !== opts.originId)];
+      }
+      if (path[path.length - 1] !== opts.destId) {
+        path = [...path.filter((id) => id !== opts.destId), opts.destId];
+      }
+      path = path.filter((id, i, arr) => i === 0 || id !== arr[i - 1]);
+      if (path.length < 2) path = full.slice();
+      return createGame(0, {
+        rng,
+        journey: {
+          originId: opts.originId,
+          destId: opts.destId,
+          path,
+          index: 0,
+          heading: 1,
+          stopsDone: 0,
+        },
+      });
+    }
+  }
+
   const trip = pickRandomTrip(rng);
   if (trip.originId === trip.destId) {
     throw new Error('pickRandomTrip returned same terminals');
@@ -353,6 +380,35 @@ export function hasMoreStops(state) {
   if (!j) return false;
   const next = j.index + j.heading;
   return next >= 0 && next < j.path.length && j.path[j.index] !== journeyGoalId(state);
+}
+
+/** Next station along current heading (or goal if none). */
+export function peekNextStationId(state) {
+  const j = state.journey;
+  if (!j) return null;
+  const next = j.index + j.heading;
+  if (next >= 0 && next < j.path.length) return j.path[next];
+  return journeyGoalId(state);
+}
+
+/** True when the next hop changes metro line (real transfer / walk). */
+export function isLineChangeNext(state) {
+  const cur = state.stationId;
+  const next = peekNextStationId(state);
+  if (!cur || !next || cur === next) return false;
+  const a = STATIONS.get(cur);
+  const b = STATIONS.get(next);
+  return !!(a && b && a.line !== b.line);
+}
+
+/**
+ * What clearing the doors means at this stop.
+ * @returns {'final'|'transfer'|'letOff'}
+ */
+export function clearKind(state) {
+  if (atJourneyGoal(state)) return 'final';
+  if (isLineChangeNext(state)) return 'transfer';
+  return 'letOff';
 }
 
 /** Escape only while station doors are open (solvers pass doorsOpen: true). */

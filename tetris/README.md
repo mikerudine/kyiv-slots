@@ -7,7 +7,8 @@ Ordinary Tetris for *One Day in Kyiv*, themed as an outage-queue schedule.
 - Pieces: standard seven tetrominoes. **Active** = yellow lightning; **settled** = grey cell with white crossed lightning.
 - Dark navy/charcoal schedule aesthetic, subtle grey grid, light labels.
 - Rules: move, rotate (wall kicks), soft/hard drop, full-row clear, score, next preview, pause, game over, replay.
-- Pace: beginner gravity (~900 ms), speeds up each level (every 10 lines).
+- Prelude: **Power Dice** is mandatory (`dice-phase.js`). Guess miss → `startLevel = min(15, 1 + diff)`; you can re-roll before playing. No Tetris without dice.
+- Pace: gravity ~900 ms at level 1, −70 ms per level (floor 120 ms). Level = `startLevel + floor(lines/10)`.
 - Controls: board swipe / tap + keyboard arrows / WASD / Space / P. Legend + control hint live on the start overlay; play HUD is a compact right column (score / lines / level / next / pause).
 - UA/EN, ☰ Menu. Board fills remaining viewport height with all 24 rows visible. No TikTok chrome, flashes, or shake.
 - Test API: `window.__tetris` (`state`, `reset`, `move`, `rotate`, `hardDrop`, `pause`, `setLang`, `QUEUES`, …).

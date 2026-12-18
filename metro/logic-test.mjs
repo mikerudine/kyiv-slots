@@ -3,7 +3,8 @@ import {
   blackoutShuffle, heroAligned, isSolvable, heroEscaped, clonePieces,
   joltPieces, scatterPieces, passengerFidget, CHAOS_FROM_LEVEL, movePiece, EVENT_KINDS,
   tick, RIDE_SEC, DOORS_OPEN_SEC, continueJourney, reverseJourney,
-  atJourneyGoal, TERMINALS, shortestPath, compressPath, pickRandomTrip,
+  atJourneyGoal, clearKind, isLineChangeNext, TERMINALS, WHEEL_ORDER,
+  shortestPath, compressPath, pickRandomTrip,
   STATIONS, stationName,
 } from './logic.mjs';
 
@@ -196,6 +197,60 @@ assert(EVENT_KINDS.includes('shake') && EVENT_KINDS.includes('brake'), 'event ki
   const fwd = continueJourney(g);
   assert(fwd.journey.index === path.length - 1, 'continue to last');
   assert(atJourneyGoal(fwd), 'last stop is goal');
+  assert(clearKind(fwd) === 'final', 'goal clearKind final');
+}
+
+// Fortune wheel: opposite seats are never same line
+{
+  assert(WHEEL_ORDER.length === 6, 'six terminals on wheel');
+  for (let i = 0; i < 6; i++) {
+    const a = STATIONS.get(WHEEL_ORDER[i]);
+    const b = STATIONS.get(WHEEL_ORDER[(i + 3) % 6]);
+    assert(a && b && a.line !== b.line, `wheel opposite ${WHEEL_ORDER[i]}≠${WHEEL_ORDER[(i + 3) % 6]}`);
+  }
+  const spun = createGame(0, { originId: 'akademmistechko', destId: 'teremky' });
+  assert(spun.journey.originId === 'akademmistechko', 'forced origin');
+  assert(spun.journey.destId === 'teremky', 'forced dest');
+  assert(spun.journey.path[0] === 'akademmistechko', 'path starts origin');
+  assert(spun.journey.path[spun.journey.path.length - 1] === 'teremky', 'path ends dest');
+}
+
+// Transfer hop is a real exit; mid-line stop is let-off
+{
+  const path = shortestPath('lisova', 'teremky');
+  assert(path && path.length > 4, 'cross-line path');
+  let transferIdx = -1;
+  for (let i = 0; i < path.length - 1; i++) {
+    const g = createGame(0, {
+      journey: {
+        originId: path[0],
+        destId: path[path.length - 1],
+        path,
+        index: i,
+        heading: 1,
+        stopsDone: i,
+      },
+    });
+    if (isLineChangeNext(g)) {
+      transferIdx = i;
+      assert(clearKind(g) === 'transfer', 'transfer clearKind');
+      break;
+    }
+  }
+  assert(transferIdx >= 0, 'found transfer on path');
+  if (transferIdx > 0) {
+    const mid = createGame(0, {
+      journey: {
+        originId: path[0],
+        destId: path[path.length - 1],
+        path,
+        index: transferIdx - 1,
+        heading: 1,
+        stopsDone: 1,
+      },
+    });
+    assert(clearKind(mid) === 'letOff', 'pre-transfer is letOff');
+  }
 }
 
 const g1 = createGame(1, { fixed: true });

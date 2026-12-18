@@ -9,16 +9,99 @@
 <link rel="stylesheet" href="../shared/game-nav.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;min-height:100%;background:#0d1118;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#e8edf5}
-#wrap{margin:0 auto;max-width:560px;height:100dvh;max-height:100dvh;padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;background:#121821;overflow:hidden}
+html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body.phase-dice{background:#e9ecf1;color:#1c2742}
+body.phase-play{background:#0d1118;color:#e8edf5}
+
+#wrap{
+  margin:0 auto;max-width:560px;height:100dvh;max-height:100dvh;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:8px;overflow:hidden;
+}
+body.phase-dice #wrap{background:#f2f3f6;max-width:480px;width:min(100vw,calc(100dvh*9/16),480px);padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(10px + env(safe-area-inset-bottom,0px))}
+body.phase-play #wrap{background:#121821}
+
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
 header a.game-nav{flex:none}
 header .spacer{flex:1;min-width:0}
-#lang,#pauseBtn{border:0;border-radius:999px;background:#2a3344;color:#f2f5fa;font-weight:800;padding:7px 11px;font-size:12px;min-height:36px;min-width:40px;cursor:pointer;touch-action:manipulation}
-#pauseBtn{background:#1a2230;border:1.5px solid #3a4558;width:100%;border-radius:12px;padding:8px 6px}
+#lang,#pauseBtn{border:0;border-radius:999px;font-weight:800;padding:7px 11px;font-size:12px;min-height:36px;min-width:40px;cursor:pointer;touch-action:manipulation}
+body.phase-dice #lang{background:#1c2742;color:#fff}
+body.phase-play #lang{background:#2a3344;color:#f2f5fa}
+#pauseBtn{background:#1a2230;border:1.5px solid #3a4558;width:100%;border-radius:12px;padding:8px 6px;color:#f2f5fa}
+
+/* —— Dice phase (mandatory prelude) —— */
+#dicePhase{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
+#dicePhase.hidden{display:none!important}
+.d-card{background:#fff;border-radius:16px;padding:10px 12px;margin-top:8px;box-shadow:0 1px 3px #0001}
+#guessRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#guessRow label{font-size:13px;flex:1 1 100%}
+#guess{flex:1;accent-color:#f5b400}
+#guessVal{font-size:22px;font-weight:900;min-width:44px;text-align:center}
+#dice{display:flex;justify-content:center;gap:22px;align-items:center;height:76px;touch-action:none;cursor:pointer}
+.die{width:62px;height:62px;border-radius:12px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;transition:transform .5s ease}
+.die.white{background:#fff;border:2px solid #cbd2dc}
+.die.black{background:#1c2742;border:2px solid #1c2742}
+.die i{width:10px;height:10px;border-radius:50%;place-self:center;visibility:hidden}
+.die.white i{background:#1c2742}.die.black i{background:#fff!important}
+.die i.on{visibility:visible}
+.die.roll{animation:wob .55s ease-in-out}
+.die.shake{animation:shk .28s ease-in-out infinite}
+@keyframes shk{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-2px,1px) rotate(-5deg) scale(1.03)}75%{transform:translate(2px,-1px) rotate(5deg) scale(.98)}}
+@keyframes wob{0%{transform:translateY(-14px) rotate(-30deg)}40%{transform:translateY(0) rotate(160deg)}70%{transform:translateY(-4px) rotate(350deg)}100%{transform:rotate(0)}}
+#rollInfo{text-align:center;font-size:13px;color:#475569;min-height:18px}
+#dGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.d-cell{height:clamp(30px,5.2dvh,44px);border-radius:10px;border:1.5px solid #dfe3ea;background:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#1c2742;transition:background .35s ease,color .35s ease}
+.d-cell .ic{margin-right:4px;font-size:12px;opacity:0}
+.d-cell.light .ic{opacity:1;color:#f5b400}
+.d-cell.dark{background:#1c2742;border-color:#1c2742;color:#fff}
+.d-cell.dark .ic{opacity:1}
+.d-cell.empty{color:#b6bdc8}
+#dLegend{display:flex;gap:14px;font-size:12px;margin-top:8px;flex-wrap:wrap}
+#dLegend span{display:flex;align-items:center;gap:6px}
+#dLegend b{width:14px;height:14px;border-radius:50%;display:inline-block;border:1.5px solid #cbd2dc}
+#dResult{display:none;flex:1 1 0;min-height:0;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1.2dvh,12px);margin:6px 0 8px;padding:clamp(8px,1.8dvh,18px) 12px;border-radius:16px;border:2px solid transparent;text-align:center;overflow:hidden}
+#dResult.show{display:flex}
+#dResult.win{border-color:#86efac;background:#ecfdf5;color:#14532d}
+#dResult.lose{border-color:#fca5a5;background:#fef2f2;color:#7f1d1d}
+#dResult.enter{animation:result-in .4s ease-out}
+@keyframes result-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  #dResult.enter{animation:none}
+  .die.roll,.die.shake{animation:none}
+  .d-cell{transition:none}
+}
+#dResultIcon{width:clamp(28px,5.5dvh,48px);height:clamp(28px,5.5dvh,48px);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,3.8dvh,28px);font-weight:900;line-height:1;flex-shrink:0}
+#dResult.win #dResultIcon{background:#16a34a;color:#fff}
+#dResult.lose #dResultIcon{background:#dc2626;color:#fff}
+#dResultTitle{margin:0;font-size:clamp(20px,4.8dvh,32px);font-weight:900;line-height:1.15;letter-spacing:-0.02em}
+#dResultNums{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(6px,1.8vw,16px);width:100%;max-width:360px;flex-shrink:0}
+.d-stat{flex:1 1 110px;min-width:0;padding:clamp(6px,1.2dvh,12px) 8px;border-radius:12px;background:#fff;border:1px solid #e2e8f0}
+#dResult.win .d-stat{border-color:#bbf7d0}
+#dResult.lose .d-stat{border-color:#fecaca}
+.d-stat .lbl{display:block;font-size:clamp(11px,2.8vw,13px);font-weight:700;opacity:.75;margin-bottom:2px}
+.d-stat .val{display:block;font-size:clamp(20px,4.4dvh,30px);font-weight:900;line-height:1.1;color:#1c2742}
+#dResultDiff{font-size:clamp(12px,2.8vw,16px);font-weight:800;line-height:1.3;flex-shrink:0}
+#dResult.win #dResultDiff{color:#15803d}
+#dResult.lose #dResultDiff{color:#b91c1c}
+#dicePhase.done #guessRow,#dicePhase.done #diceCard{display:none}
+#dicePhase.done .d-card:has(#dGrid){flex:0 1 auto;min-height:0;margin-top:6px;padding:8px 10px}
+#dicePhase.done #dGrid{gap:4px}
+#dicePhase.done .d-cell{height:clamp(22px,3.6dvh,36px);font-size:11px;border-radius:8px}
+#dicePhase.done #dLegend{margin-top:4px;font-size:11px;gap:10px}
+#dicePhase.done #dResult{flex:1 1 auto;min-height:0}
+#diceActions{margin-top:auto;flex-shrink:0;display:flex;flex-direction:column;gap:8px;width:100%}
+#rollBtn,#playBtn{border:0;border-radius:999px;font-weight:900;font-size:17px;padding:14px;width:100%;min-height:44px;cursor:pointer;touch-action:none}
+#rollBtn{background:#f5b400;color:#1c2742}
+#rollBtn:disabled{opacity:.5}
+#playBtn{background:#1c2742;color:#f5b400;display:none}
+#playBtn.show{display:block}
+#diceActions a.game-nav-to-menu{border:0;background:#e2e8f0;color:#1c2742;font-weight:900;font-size:17px;padding:14px;border-radius:999px}
+
+/* —— Play phase —— */
 #play{display:flex;flex-direction:row;align-items:stretch;gap:8px;flex:1 1 0;min-height:0;min-width:0}
+#play.hidden{display:none!important}
 #boardCard{background:#0f141c;border:1px solid #2a3344;border-radius:10px;overflow:hidden;padding:0;display:flex;justify-content:center;align-items:flex-start;touch-action:none;flex:1 1 0;min-width:0;min-height:0}
-#board{display:block;width:auto;height:auto;max-width:100%;max-height:100%;touch-action:none;vertical-align:top;-ms-touch-action:none}
+#board{display:block;width:auto;height:auto;max-width:100%;max-height:100%;touch-action:none;vertical-align:top}
 #side{flex:0 0 78px;width:78px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;align-self:stretch}
 .stat{background:#1a2230;border:1px solid #2e384a;border-radius:10px;padding:6px 7px;font-size:10px;font-weight:700;color:#c9d2e0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1.15}
 .stat b{font-variant-numeric:tabular-nums;font-size:15px;color:#f2f5fa;line-height:1.1}
@@ -26,12 +109,14 @@ header .spacer{flex:1;min-width:0}
 #nextCard{background:#1a2230;border:1px solid #2e384a;border-radius:10px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:auto}
 #nextLbl{font-size:10px;font-weight:800;color:#c9d2e0;margin:0;text-transform:uppercase;letter-spacing:.02em}
 #next{display:block;width:56px;height:56px;background:#0f141c;border-radius:6px}
+
 .ov{position:fixed;inset:0;background:#0d1118cc;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));z-index:20}
 .ov.hidden{display:none}
 .panel{background:#1a2230;border:1px solid #2e384a;border-radius:16px;padding:18px 16px;max-width:360px;width:100%;max-height:100%;overflow:auto;box-shadow:0 12px 40px #0008}
 .panel h2{margin:0 0 10px;font-size:20px;color:#f2f5fa}
-.panel p{margin:0 0 14px;font-size:14px;line-height:1.45;color:#a7b1c2}
+.panel p{margin:0 0 14px;font-size:14px;line-height:1.45;color:#a7b1c2;white-space:pre-line}
 .panel button{border:0;border-radius:999px;background:#f5c518;color:#121821;font-weight:900;font-size:15px;padding:12px 22px;width:100%;min-height:44px;cursor:pointer}
+.panel button.secondary{background:#2a3344;color:#f2f5fa;border:1.5px solid #3a4558;margin-top:8px}
 .panel a.game-nav-to-menu{border:1.5px solid #3a4558;border-radius:999px;background:#2a3344;color:#f2f5fa;font-weight:900;font-size:15px;padding:12px 22px}
 #startExtra.hidden{display:none}
 #legTitle{font-size:11px;font-weight:800;color:#c9d2e0;margin:0 0 6px;text-transform:uppercase;letter-spacing:.02em}
@@ -46,7 +131,7 @@ header .spacer{flex:1;min-width:0}
 .sw.active svg{width:10px;height:10px}
 #hint{margin:0 0 14px;font-size:12px;line-height:1.4;color:#8b95a8}
 @media (min-width:700px){
-  #wrap{max-width:640px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px))}
+  body.phase-play #wrap{max-width:640px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px))}
   #side{flex-basis:96px;width:96px}
   #next{width:64px;height:64px}
   .stat{font-size:11px}
@@ -60,14 +145,45 @@ header .spacer{flex:1;min-width:0}
 }
 </style>
 </head>
-<body>
+<body class="phase-dice">
 <div id="wrap">
   <header>
-    <a href="../menu/" id="menu" class="game-nav" data-game-nav>≡ Меню</a>
+    <a href="../menu/" id="menu" class="game-nav game-nav-light" data-game-nav>≡ Меню</a>
     <span class="spacer" aria-hidden="true"></span>
     <button id="lang" type="button">UA</button>
   </header>
-  <div id="play">
+
+  <div id="dicePhase">
+    <div class="d-card" id="guessRow">
+      <label id="guessLbl" for="guess"></label>
+      <input id="guess" type="range" min="1" max="24" value="12"><span id="guessVal">12</span>
+    </div>
+    <div class="d-card" id="diceCard">
+      <div id="dice"><div class="die white" id="dw"></div><div class="die black" id="db"></div></div>
+      <div id="rollInfo"></div>
+    </div>
+    <div class="d-card">
+      <div id="dGrid"></div>
+      <div id="dLegend"><span><b style="background:#fff"></b><em id="lgL"></em></span><span><b style="background:#1c2742;border-color:#1c2742"></b><em id="lgD"></em></span></div>
+    </div>
+    <div id="dResult" aria-live="polite">
+      <div id="dResultIcon" aria-hidden="true"></div>
+      <h2 id="dResultTitle"></h2>
+      <div id="dResultNums">
+        <div class="d-stat"><span class="lbl" id="dResultLightLbl"></span><span class="val" id="dResultLightVal"></span></div>
+        <div class="d-stat"><span class="lbl" id="dResultGuessLbl"></span><span class="val" id="dResultGuessVal"></span></div>
+      </div>
+      <div id="dResultDiff"></div>
+    </div>
+    <a class="zsu-donate zsu-light zsu-block" data-zsu-donate hidden href="https://www.sternenkofund.org/donate" target="_blank" rel="noopener noreferrer">Підтримати ЗСУ</a>
+    <div class="game-nav-actions" id="diceActions">
+      <button id="playBtn" type="button"></button>
+      <button id="rollBtn" type="button"></button>
+      <a href="../menu/" class="game-nav-to-menu" data-game-nav-to-menu hidden>В меню</a>
+    </div>
+  </div>
+
+  <div id="play" class="hidden">
     <div id="boardCard"><canvas id="board" width="360" height="720" aria-label="tetris board"></canvas></div>
     <aside id="side" aria-label="stats">
       <button type="button" id="pauseBtn" title="Pause">⏸</button>
@@ -81,11 +197,12 @@ header .spacer{flex:1;min-width:0}
     </aside>
   </div>
 </div>
-<div class="ov" id="overlay">
+
+<div class="ov hidden" id="overlay">
   <div class="panel">
     <h2 id="oTitle"></h2>
     <p id="oBody"></p>
-    <div id="startExtra">
+    <div id="startExtra" class="hidden">
       <div id="legTitle"></div>
       <div id="legend"></div>
       <p id="hint"></p>
@@ -102,6 +219,7 @@ header .spacer{flex:1;min-width:0}
 <script src="../shared/game-nav.js"></script>
 <script src="../shared/stats.js"></script>
 <script src="../shared/music.js" data-track="audio/loop-3.mp3"></script>
+<script src="dice-phase.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -56,6 +56,13 @@
   const LINE_SCORE = [0, 100, 300, 500, 800];
   const BASE_MS = 900;
   const MIN_MS = 120;
+  const LEVEL_MAX = 15;
+
+  function clampStartLevel(n) {
+    const v = (n | 0);
+    if (!Number.isFinite(v) || v < 1) return 1;
+    return Math.min(LEVEL_MAX, v);
+  }
 
   const COL = {
     bg: '#0f141c',
@@ -87,15 +94,13 @@
       legendHours: 'рядки = години 00–24',
       corner: 'Час/Гр.',
       hint: '◀▶ рух · ↻ оберт · ▼ м’який · ▼▼ жорсткий. Клавіші: стрілки, пробіл, P.',
-      startT: 'Тетріс відключень',
-      startB: 'Звичайний тетріс на графіку черг відключень 24×10. Жовта блискавка — активна фігура; сірі з білою перекресленою — вже вимкнені години. Це гра колекції, не офіційний сервіс.',
-      go: 'Грати',
       pause: 'Пауза',
       pauseB: 'Натисни, щоб продовжити.',
       resume: 'Далі',
       over: 'Графік заповнено',
-      overB: (s, l) => `Рахунок ${s}. Ліній: ${l}. Спробуй ще раз.`,
-      again: 'Ще раз',
+      overB: (s, l, lvl, diff) =>
+        `Рахунок ${s}. Ліній: ${l}. Рівень ${lvl} (з кісток, різниця ${diff} год).\nДалі знову кидок — рівень можна перекинути.`,
+      againDice: 'Знову з кісток',
       hard: '▼▼ Жорсткий',
       playing: 'Складаємо відключення…',
       paused: 'Пауза',
@@ -115,15 +120,13 @@
       legendHours: 'rows = hours 00–24',
       corner: 'Time/Q.',
       hint: '◀▶ move · ↻ rotate · ▼ soft · ▼▼ hard. Keys: arrows, space, P.',
-      startT: 'Outage Tetris',
-      startB: 'Ordinary Tetris on a 24×10 outage-queue schedule. Yellow bolt = falling piece; grey cells with a white crossed bolt = locked outages. A collection game — not an official service.',
-      go: 'Play',
       pause: 'Paused',
       pauseB: 'Tap to resume.',
       resume: 'Resume',
       over: 'Schedule full',
-      overB: (s, l) => `Score ${s}. Lines: ${l}. Try again.`,
-      again: 'Play again',
+      overB: (s, l, lvl, diff) =>
+        `Score ${s}. Lines: ${l}. Level ${lvl} (from dice, ${diff} h off).\nNext: roll again — you can reroll the level.`,
+      againDice: 'Again from dice',
       hard: '▼▼ Hard drop',
       playing: 'Stacking outages…',
       paused: 'Paused',
@@ -137,7 +140,9 @@
   const nextCtx = nextCv.getContext('2d');
 
   let lang = localStorage.getItem('tetris-lang') || 'ua';
-  let overlayMode = 'start';
+  /** @type {'dice'|'play'} */
+  let phase = 'dice';
+  let overlayMode = 'pause';
   let running = false;
   let paused = false;
   let over = false;
@@ -149,7 +154,9 @@
   let bag = [];
   let score = 0;
   let lines = 0;
+  let startLevel = 1;
   let level = 1;
+  let diceDiff = 0;
   let dropAcc = 0;
   let lastTs = 0;
   let softDropping = false;
@@ -276,11 +283,15 @@
     if (window.KyivSfx) KyivSfx.play(sfxLine);
     score += LINE_SCORE[cleared] * level;
     lines += cleared;
-    level = 1 + ((lines / 10) | 0);
+    level = startLevel + ((lines / 10) | 0);
   }
 
   function gravityMs() {
     return Math.max(MIN_MS, BASE_MS - (level - 1) * 70);
+  }
+
+  function syncLevelFromLines() {
+    level = startLevel + ((lines / 10) | 0);
   }
 
   let statsLogged = false;
@@ -298,7 +309,31 @@
     updateHud();
   }
 
-  function resetGame() {
+  function setPhase(next) {
+    phase = next;
+    document.body.classList.toggle('phase-dice', next === 'dice');
+    document.body.classList.toggle('phase-play', next === 'play');
+    const menu = $('menu');
+    if (menu) {
+      menu.classList.toggle('game-nav-light', next === 'dice');
+    }
+    $('dicePhase').classList.toggle('hidden', next !== 'dice');
+    $('play').classList.toggle('hidden', next !== 'play');
+  }
+
+  function showDicePhase() {
+    running = false;
+    paused = false;
+    over = false;
+    hideOverlay();
+    setPhase('dice');
+    if (window.__dicePhase) window.__dicePhase.beginAgain();
+    if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
+  }
+
+  function resetGame(opts) {
+    if (opts && opts.startLevel != null) startLevel = clampStartLevel(opts.startLevel);
+    if (opts && opts.diceDiff != null) diceDiff = Math.max(0, opts.diceDiff | 0);
     statsLogged = false;
     grid = emptyGrid();
     bag = [];
@@ -306,7 +341,7 @@
     piece = null;
     score = 0;
     lines = 0;
-    level = 1;
+    syncLevelFromLines();
     dropAcc = 0;
     over = false;
     paused = false;
@@ -318,6 +353,17 @@
     lastTs = performance.now();
     updateHud();
     draw();
+  }
+
+  function beginPlayFromDice(result) {
+    startLevel = clampStartLevel(result.level);
+    diceDiff = Math.max(0, result.diff | 0);
+    setPhase('play');
+    hideOverlay();
+    requestAnimationFrame(() => {
+      relayout();
+      resetGame({ startLevel, diceDiff });
+    });
   }
 
   function hourLabel(row) {
@@ -563,24 +609,15 @@
     const LL = L();
     $('overlay').classList.remove('hidden');
     const startExtra = $('startExtra');
-    if (overlayMode === 'start') {
-      $('oTitle').textContent = LL.startT;
-      $('oBody').textContent = LL.startB;
-      $('oBtn').textContent = LL.go;
-      $('legTitle').textContent = LL.legend;
-      $('legend').innerHTML = legendHtml(LL);
-      $('hint').textContent = LL.hint;
-      startExtra.classList.remove('hidden');
-    } else if (overlayMode === 'pause') {
+    startExtra.classList.add('hidden');
+    if (overlayMode === 'pause') {
       $('oTitle').textContent = LL.pause;
       $('oBody').textContent = LL.pauseB;
       $('oBtn').textContent = LL.resume;
-      startExtra.classList.add('hidden');
     } else {
       $('oTitle').textContent = LL.over;
-      $('oBody').textContent = LL.overB(score, lines);
-      $('oBtn').textContent = LL.again;
-      startExtra.classList.add('hidden');
+      $('oBody').textContent = LL.overB(score, lines, level, diceDiff);
+      $('oBtn').textContent = LL.againDice;
     }
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(overlayMode === 'over');
     if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(overlayMode === 'over');
@@ -600,8 +637,8 @@
       updateHud();
       return;
     }
-    hideOverlay();
-    resetGame();
+    // Game over → mandatory dice again (can reroll level)
+    showDicePhase();
   }
 
   function togglePause() {
@@ -635,6 +672,7 @@
   }
 
   function onKey(e) {
+    if (phase !== 'play') return;
     if (e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) return;
     const inOverlay = !$('overlay').classList.contains('hidden');
     if (inOverlay) {
@@ -703,13 +741,17 @@
 
   function applyLang() {
     updateHud(true);
+    if (window.__dicePhase) window.__dicePhase.setLang(lang);
     if (!$('overlay').classList.contains('hidden')) showOverlay();
-    computeMetrics();
-    drawNext();
-    draw();
+    if (phase === 'play') {
+      computeMetrics();
+      drawNext();
+      draw();
+    }
   }
 
   function relayout() {
+    if (phase !== 'play') return;
     computeMetrics();
     drawNext();
     draw();
@@ -718,10 +760,16 @@
   $('lang').onclick = () => {
     lang = lang === 'ua' ? 'en' : 'ua';
     localStorage.setItem('tetris-lang', lang);
+    localStorage.setItem('dice-lang', lang);
     applyLang();
   };
   $('pauseBtn').onclick = () => togglePause();
   $('oBtn').onclick = () => startFromOverlay();
+
+  if (window.__dicePhase) {
+    window.__dicePhase.setLang(lang);
+    window.__dicePhase.onPlay((result) => beginPlayFromDice(result));
+  }
 
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);
@@ -733,9 +781,11 @@
   }
 
   window.__tetris = {
-    ROWS, COLS, SHAPES, BAG, QUEUES,
+    ROWS, COLS, SHAPES, BAG, QUEUES, LEVEL_MAX, BASE_MS, MIN_MS,
+    clampStartLevel,
+    gravityForLevel: (lvl) => Math.max(MIN_MS, BASE_MS - (clampStartLevel(lvl) - 1) * 70),
     state: () => ({
-      running, paused, over, score, lines, level,
+      phase, running, paused, over, score, lines, level, startLevel, diceDiff,
       grid: grid.map((r) => r.slice()),
       piece: piece ? { ...piece } : null,
       nextType, gravityMs: gravityMs(),
@@ -744,13 +794,28 @@
       queues: QUEUES.slice(),
     }),
     relayout: () => relayout(),
-    reset: () => { hideOverlay(); resetGame(); },
+    reset: (lvl) => {
+      if (lvl == null) {
+        showDicePhase();
+        return;
+      }
+      hideOverlay();
+      setPhase('play');
+      resetGame({ startLevel: lvl });
+    },
+    showDice: () => showDicePhase(),
+    beginFromDice: (r) => beginPlayFromDice(r),
     move: (dr, dc) => tryMove(dr, dc),
     rotate: () => tryRotate(),
     hardDrop: () => hardDrop(),
     softDrop: () => softStep(),
     pause: () => togglePause(),
-    setLang: (l) => { lang = l === 'en' ? 'en' : 'ua'; localStorage.setItem('tetris-lang', lang); applyLang(); },
+    setLang: (l) => {
+      lang = l === 'en' ? 'en' : 'ua';
+      localStorage.setItem('tetris-lang', lang);
+      localStorage.setItem('dice-lang', lang);
+      applyLang();
+    },
     setGrid: (g) => { grid = g.map((r) => r.slice()); draw(); },
     setPiece: (p) => { piece = p; draw(); },
     clearLines: () => { clearLines(); updateHud(); draw(); },
@@ -758,8 +823,7 @@
   };
 
   grid = emptyGrid();
-  overlayMode = 'start';
+  setPhase('dice');
   applyLang();
-  requestAnimationFrame(() => { relayout(); showOverlay(); });
   requestAnimationFrame(frame);
 })();

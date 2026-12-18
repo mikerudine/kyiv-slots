@@ -38,24 +38,26 @@
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
+html,body{margin:0;height:100%;overflow:hidden;background:#141c2c;color:#111}
 #wrap{
-  margin:0 auto;max-width:780px;min-height:100dvh;
-  padding:calc(10px + env(safe-area-inset-top,0px)) 8px calc(18px + env(safe-area-inset-bottom,0px));
+  margin:0 auto;max-width:780px;height:100dvh;max-height:100dvh;
+  padding:calc(6px + env(safe-area-inset-top,0px)) 6px calc(8px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;overflow:hidden;
 }
 .page{
+  flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden;
   background:#fff;
-  border:7px solid #111;
+  border:5px solid #111;
   background-image:radial-gradient(#00000010 1px,transparent 1.2px);
   background-size:6px 6px;
   background-color:#fff;
 }
 .title-strip{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  background:#ffe566;border-bottom:5px solid #111;padding:10px 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;
+  background:#ffe566;border-bottom:4px solid #111;padding:8px 10px;
 }
 .title-strip h1{
-  margin:0;font-family:'Russo One',sans-serif;font-size:clamp(1.05rem,4.8vw,2rem);
+  margin:0;font-family:'Russo One',sans-serif;font-size:clamp(0.95rem,4.2vw,1.75rem);
   line-height:1.05;letter-spacing:.02em;color:#111;flex:1;min-width:0;
 }
 .title-strip .chrome{
@@ -80,35 +82,43 @@ html,body{margin:0;min-height:100%;background:#141c2c;color:#111}
 .title-strip .kyiv-audio-btn.is-off:hover,
 .title-strip .kyiv-audio-btn.is-off:focus-visible{background:#e2e8f0}
 @media (max-width:420px){
-  .title-strip{padding:8px 8px;gap:6px}
-  #stats,#lang,.title-strip .kyiv-audio-btn{padding:6px 7px;font-size:11px}
+  .title-strip{padding:6px 8px;gap:4px}
+  #stats,#lang,.title-strip .kyiv-audio-btn{padding:5px 6px;font-size:11px;min-height:32px}
 }
 .pick{
-  margin:0;padding:6px 12px 0;font-family:Neucha,sans-serif;font-size:14px;color:#333;
+  margin:0;padding:3px 10px 0;font-family:Neucha,sans-serif;font-size:12px;color:#333;flex:none;
+  line-height:1.2;
+}
+@media (max-height:720px){
+  .pick{display:none}
 }
 
+/* Dogwalk hero + 2∶1 blocks (3-col). Fits one mobile viewport, no scroll. */
 .spread{
   display:grid;
-  grid-template-columns:1.05fr 0.95fr;
+  flex:1 1 0;min-height:0;
+  grid-template-columns:1fr 1fr 1fr;
   grid-template-areas:
-    "dogwalk dogwalk"
-    "metro metro"
-    "scooter laundry"
-    "dishwasher dice"
-    "commute commute"
-    "coloring mines"
-    "tetris merge";
-  grid-template-rows:minmax(148px,17vw) minmax(132px,15vw) minmax(120px,14vw) minmax(120px,14vw) minmax(128px,15vw) minmax(120px,14vw) minmax(120px,14vw);
-  gap:10px;
-  padding:10px;
+    "dogwalk dogwalk dogwalk"
+    "metro metro scooter"
+    "laundry dishwasher dishwasher"
+    "commute commute coloring"
+    "mines tetris merge";
+  grid-template-rows:1.55fr 1fr 1fr 1fr 1fr;
+  gap:6px;
+  padding:6px;
   background:#fff;
 }
 @media (min-width:700px){
-  .spread{grid-template-rows:200px 180px 170px 170px 180px 170px 170px;gap:12px;padding:12px}
+  .spread{gap:8px;padding:8px;grid-template-rows:1.65fr 1fr 1fr 1fr 1fr}
+}
+@media (max-height:640px){
+  .spread{gap:4px;padding:4px}
+  .page{border-width:4px}
 }
 
 a.panel{
-  position:relative;display:block;min-height:72px;
+  position:relative;display:block;min-height:0;height:100%;
   text-decoration:none;color:#111;overflow:visible;z-index:1;
   transition:transform .12s ease;
 }
@@ -158,17 +168,14 @@ a.panel .sfx{
   text-shadow:3px 3px 0 #111;transform:rotate(-8deg);white-space:nowrap;
 }
 
-/* Narrow phones: compact titles, hide subtitles so subjects stay clear */
-@media (max-width:420px){
-  a.panel .label{font-size:11px;padding:3px 6px;max-width:none;width:max-content;border-width:2px}
-  a.panel .label small{display:none}
-  a.panel .label.burst{padding:7px 8px;font-size:11px}
-  a.panel .label.round{padding:6px 8px}
-  a.panel .sfx{font-size:13px;-webkit-text-stroke:1.5px #111}
-  a.panel[data-id=commute] .label{max-width:min(90%,280px);width:max-content;font-size:12px}
-  a.panel[data-id=commute] .label small{display:block;font-size:10px}
-  a.panel[data-id=dice] .sfx{font-size:11px}
-  a.panel[data-id=merge] .sfx{font-size:12px}
+/* Compact chrome on phones / short viewports */
+a.panel .label{font-size:clamp(10px,2.8vw,14px);padding:3px 6px;max-width:min(92%,160px);border-width:2px;box-shadow:1px 1px 0 #111}
+a.panel .label small{display:none}
+a.panel .sfx{font-size:clamp(11px,3.2vw,18px);-webkit-text-stroke:1.5px #111;text-shadow:2px 2px 0 #111}
+a.panel[data-id=dogwalk] .label{max-width:min(70%,240px);font-size:clamp(12px,3.4vw,17px)}
+a.panel[data-id=dogwalk] .label small{display:block;font-size:clamp(9px,2.4vw,12px)}
+@media (max-height:700px){
+  a.panel .sfx{display:none}
 }
 
 a.panel[data-id=dogwalk]{
@@ -183,17 +190,17 @@ a.panel[data-id=dogwalk] .sfx{left:4%;bottom:12%;right:auto;top:auto;color:#ff5a
 
 a.panel[data-id=metro]{
   grid-area:metro;
-  --poly:polygon(0% 0%,100% 0%,100% 88%,0% 100%);
-  --poly-in:polygon(1.2% 1.5%,98.8% 1.5%,98.8% 86%,1.2% 97.5%);
+  --poly:polygon(0% 0%,100% 0%,100% 92%,0% 100%);
+  --poly-in:polygon(1.2% 1.8%,98.8% 1.8%,98.8% 90.5%,1.2% 97.5%);
 }
 a.panel[data-id=metro] img{object-position:48% 45%}
-a.panel[data-id=metro] .label{left:3%;bottom:10%;right:auto;max-width:min(70%,300px)}
-a.panel[data-id=metro] .sfx{right:4%;top:10%;left:auto;color:#7dd3fc;transform:rotate(6deg)}
+a.panel[data-id=metro] .label{left:3%;bottom:8%;right:auto}
+a.panel[data-id=metro] .sfx{right:4%;top:8%;left:auto;color:#7dd3fc;transform:rotate(6deg)}
 
 a.panel[data-id=scooter]{
   grid-area:scooter;
-  --poly:polygon(0% 0%,100% 8%,100% 100%,0% 90%);
-  --poly-in:polygon(1.5% 1.8%,98.5% 9.5%,98.5% 98.2%,1.5% 88.5%);
+  --poly:polygon(0% 0%,100% 10%,100% 100%,0% 92%);
+  --poly-in:polygon(2% 2%,97.5% 11.5%,97.5% 97.5%,2% 90.5%);
 }
 a.panel[data-id=scooter] img{object-position:30% 40%}
 a.panel[data-id=scooter] .label{left:4%;right:auto;top:8%}
@@ -201,93 +208,72 @@ a.panel[data-id=scooter] .sfx{left:auto;right:4%;bottom:10%;transform:rotate(8de
 
 a.panel[data-id=laundry]{
   grid-area:laundry;
-  --poly:polygon(0% 10%,100% 0%,100% 100%,0% 100%);
-  --poly-in:polygon(1.5% 11.5%,98.5% 1.8%,98.5% 98.2%,1.5% 98.2%);
+  --poly:polygon(0% 8%,100% 0%,100% 100%,0% 100%);
+  --poly-in:polygon(2% 10%,97.5% 2%,97.5% 97.5%,2% 97.5%);
 }
-/* Cat mid-left — caption on washer/socks bottom-right */
 a.panel[data-id=laundry] img{object-position:38% 42%}
-a.panel[data-id=laundry] .label{left:auto;right:6%;top:auto;bottom:8%;transform:none}
+a.panel[data-id=laundry] .label{left:auto;right:5%;top:auto;bottom:8%;transform:none}
 a.panel[data-id=laundry] .sfx{left:4%;right:auto;top:8%;bottom:auto;color:#111;transform:rotate(-10deg)}
 
 a.panel[data-id=dishwasher]{
   grid-area:dishwasher;
-  --poly:polygon(0% 0%,100% 12%,100% 100%,0% 88%);
-  --poly-in:polygon(1.5% 1.8%,98.5% 13.5%,98.5% 98.2%,1.5% 86.5%);
+  --poly:polygon(0% 0%,100% 10%,100% 100%,0% 90%);
+  --poly-in:polygon(1.5% 2%,98.5% 11.5%,98.5% 97.5%,1.5% 88.5%);
 }
 a.panel[data-id=dishwasher] img{object-position:48% 42%}
-a.panel[data-id=dishwasher] .label{left:auto;right:6%;top:auto;bottom:8%;transform:none;max-width:min(92%,200px)}
+a.panel[data-id=dishwasher] .label{left:auto;right:5%;top:auto;bottom:8%;transform:none}
 a.panel[data-id=dishwasher] .sfx{left:4%;top:8%;transform:rotate(-10deg);color:#7dd3fc}
-
-a.panel[data-id=dice]{
-  grid-area:dice;
-  --poly:polygon(0% 14%,100% 0%,100% 100%,0% 100%);
-  --poly-in:polygon(1.5% 15.5%,98.5% 1.8%,98.5% 98.2%,1.5% 98.2%);
-}
-a.panel[data-id=dice] img{object-position:50% 45%}
-a.panel[data-id=dice] .label{right:3%;bottom:6%}
-a.panel[data-id=dice] .sfx{left:3%;top:12%;transform:rotate(-4deg);font-size:clamp(12px,3.8vw,20px)}
 
 a.panel[data-id=commute]{
   grid-area:commute;
-  --poly:polygon(0% 16%,100% 0%,100% 84%,0% 100%);
-  --poly-in:polygon(1.2% 17%,98.8% 1.8%,98.8% 82.5%,1.2% 97.5%);
+  --poly:polygon(0% 10%,100% 0%,100% 90%,0% 100%);
+  --poly-in:polygon(1.5% 11.5%,98.5% 2%,98.5% 88.5%,1.5% 97.5%);
 }
 a.panel[data-id=commute] img{object-position:40% 40%}
-a.panel[data-id=commute] .label{
-  left:50%;bottom:6%;
-  transform:translateX(-50%) rotate(-1deg);
-  max-width:min(94%,440px);width:max-content;text-align:center;
-  white-space:normal;overflow:visible;
-}
-a.panel[data-id=commute] .sfx{left:3%;top:8%;transform:rotate(-10deg)}
+a.panel[data-id=commute] .label{left:4%;bottom:8%;right:auto;transform:none;text-align:left;max-width:min(90%,200px)}
+a.panel[data-id=commute] .sfx{left:auto;right:4%;top:8%;transform:rotate(-10deg)}
 
 a.panel[data-id=coloring]{
   grid-area:coloring;
-  --poly:polygon(0% 0%,100% 8%,88% 100%,0% 100%);
-  --poly-in:polygon(1.5% 1.8%,98% 9.5%,86.5% 98.2%,1.5% 98.2%);
+  --poly:polygon(0% 0%,100% 10%,92% 100%,0% 100%);
+  --poly-in:polygon(2% 2%,97.5% 11.5%,90% 97.5%,2% 97.5%);
 }
 a.panel[data-id=coloring] img{object-position:50% 45%}
 a.panel[data-id=coloring] .label{left:4%;top:8%}
-a.panel[data-id=coloring] .sfx{right:8%;bottom:12%;transform:rotate(10deg)}
+a.panel[data-id=coloring] .sfx{right:6%;bottom:10%;transform:rotate(10deg)}
 
 a.panel[data-id=minesweeper]{
   grid-area:mines;
-  --poly:polygon(8% 0%,100% 0%,100% 100%,0% 90%);
-  --poly-in:polygon(9.5% 1.8%,98.5% 1.8%,98.5% 98.2%,1.8% 88.5%);
+  --poly:polygon(6% 0%,100% 0%,100% 100%,0% 92%);
+  --poly-in:polygon(8% 2%,97.5% 2%,97.5% 97.5%,2% 90.5%);
 }
 a.panel[data-id=minesweeper] img{object-position:55% 40%}
-a.panel[data-id=minesweeper] .label{right:3%;top:8%}
+a.panel[data-id=minesweeper] .label{right:4%;top:8%}
 a.panel[data-id=minesweeper] .sfx{left:6%;bottom:10%;transform:rotate(-14deg);color:#ffef5a}
 
 a.panel[data-id=tetris]{
   grid-area:tetris;
-  --poly:polygon(0% 18%,100% 0%,100% 100%,0% 88%);
-  --poly-in:polygon(1.5% 19%,98.5% 1.8%,98.5% 98.2%,1.5% 86.5%);
+  --poly:polygon(0% 12%,100% 0%,100% 100%,0% 90%);
+  --poly-in:polygon(2% 13.5%,97.5% 2%,97.5% 97.5%,2% 88.5%);
 }
 a.panel[data-id=tetris] img{object-position:50% 45%}
-a.panel[data-id=tetris] .label{right:4%;bottom:10%}
-a.panel[data-id=tetris] .sfx{left:5%;top:14%;transform:rotate(4deg)}
+a.panel[data-id=tetris] .label{right:4%;bottom:8%}
+a.panel[data-id=tetris] .sfx{left:5%;top:10%;transform:rotate(4deg)}
 
 a.panel[data-id=merge]{
   grid-area:merge;
-  --poly:polygon(0% 0%,100% 12%,100% 100%,0% 100%);
-  --poly-in:polygon(1.5% 1.8%,98.5% 13.5%,98.5% 98.2%,1.5% 98.2%);
+  --poly:polygon(0% 0%,100% 10%,100% 100%,0% 100%);
+  --poly-in:polygon(2% 2%,97.5% 11.5%,97.5% 97.5%,2% 97.5%);
 }
 a.panel[data-id=merge] img{object-position:50% 42%}
 a.panel[data-id=merge] .label{left:4%;right:auto;bottom:8%;top:auto}
-a.panel[data-id=merge] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rotate(-10deg);color:#ffef5a}
+a.panel[data-id=merge] .sfx{left:auto;right:4%;top:8%;bottom:auto;transform:rotate(-10deg);color:#ffef5a}
 
 @media (min-width:700px){
-  a.panel .label{font-size:17px;max-width:280px;padding:6px 10px}
-  a.panel .label small{font-size:12px}
-  a.panel .sfx{font-size:28px}
-  a.panel[data-id=commute] .label{max-width:520px;font-size:20px}
-  a.panel[data-id=dice] .sfx{font-size:22px}
-  a.panel[data-id=dogwalk] .label{max-width:320px}
-  a.panel[data-id=metro] .label{max-width:340px}
-  a.panel[data-id=laundry] .label{max-width:200px}
-  a.panel[data-id=dishwasher] .label{max-width:200px}
-  a.panel[data-id=merge] .label{max-width:200px}
+  a.panel .label{font-size:15px;max-width:220px;padding:5px 8px;border-width:3px;box-shadow:2px 2px 0 #111}
+  a.panel[data-id=dogwalk] .label{max-width:300px;font-size:18px}
+  a.panel[data-id=dogwalk] .label small{font-size:12px}
+  a.panel .sfx{font-size:22px;display:block}
 }
 
 @media (prefers-reduced-motion:reduce){
@@ -318,8 +304,8 @@ const G=[
     ua:['Прогулянка','Крути бандит — тривога, блекаут чи дощ — і гуляй'],
     en:['Dog walk','Spin the bandit — alert, blackout or rain — then walk']},
   {id:'metro',h:'../metro/',art:'metro',sfx:'ДВЕРІ!',bubble:'caption',pts:'0,0 100,0 100,88 0,100',
-    ua:['Вагон метро','Кінцева → кінцева · 30 с їзда, 5 с двері'],
-    en:['Metro car','Terminal → terminal · 30s ride, 5s doors']},
+    ua:['Вагон метро','Колесо фортуни крутить квиток · кінцева → кінцева'],
+    en:['Metro car','Fortune wheel spins your ticket · terminal → terminal']},
   {id:'scooter',h:'../scooter/',art:'scooter',sfx:'ВЖЖЖ!',bubble:'round',pts:'0,0 100,8 100,100 0,90',
     ua:['Самокат','Їдь крізь блекаути з фарою'],
     en:['Scooter','Ride through blackouts with a headlight']},
@@ -329,9 +315,6 @@ const G=[
   {id:'dishwasher',h:'../dishwasher/',art:'dishwasher',sfx:'ДЗЕНЬ!',bubble:'caption',pts:'0,0 100,12 100,100 0,88',
     ua:['Посудомийка','Впихай посуд у лабіринт секцій за 3 хвилини'],
     en:['Dishwasher','Pack dishes into the section maze in 3 minutes']},
-  {id:'dice',h:'../dice/',art:'dice',sfx:'ТРАХ-ТРАХ!',bubble:'angular',pts:'0,14 100,0 100,100 0,100',
-    ua:['Кості світла','Вгадай, скільки годин світла сьогодні'],
-    en:['Power dice','Guess how many hours of power today']},
   {id:'commute',h:'../commute/',art:'commute',sfx:'ШВИДШЕ!',bubble:'caption',pts:'0,16 100,0 100,84 0,100',
     ua:['Дорога на Осокорки','Доїдь з Оболоні до комендантської'],
     en:['Road to Osokorky','Cross Kyiv before curfew']},
@@ -342,8 +325,8 @@ const G=[
     ua:['Графік світла','Сапер: світло й темрява по годинах і чергах'],
     en:['Power schedule','Minesweeper: light and darkness by hour and queue']},
   {id:'tetris',h:'../tetris/',art:'tetris',sfx:'БАХ!',bubble:'angular',pts:'0,18 100,0 100,100 0,88',
-    ua:['Тетріс відключень','Тетріс на графіку черг 1.1–5.2'],
-    en:['Outage Tetris','Tetris on outage queues 1.1–5.2']},
+    ua:['Тетріс відключень','Спочатку кості · потім тетріс на швидкість'],
+    en:['Outage Tetris','Dice first · then speed Tetris']},
   {id:'merge',h:'../merge/',art:'merge',sfx:'ВЖУХ!',bubble:'burst',pts:'0,0 100,12 100,100 0,100',
     ua:['Накопич кіловати','Зливай батарейки до ТЕЦ, лови відключення'],
     en:['Stack the kilowatts','Merge batteries up to the CHP, trap blackouts']},

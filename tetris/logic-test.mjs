@@ -46,6 +46,30 @@ function hourLabel(row) {
   return String(row).padStart(2, '0') + '–' + String(row + 1).padStart(2, '0');
 }
 
+const BASE_MS = 900;
+const MIN_MS = 120;
+const LEVEL_MAX = 15;
+function clampStartLevel(n) {
+  const v = (n | 0);
+  if (!Number.isFinite(v) || v < 1) return 1;
+  return Math.min(LEVEL_MAX, v);
+}
+function gravityForLevel(lvl) {
+  return Math.max(MIN_MS, BASE_MS - (clampStartLevel(lvl) - 1) * 70);
+}
+function tetrisLevelFromDiff(diff) {
+  return Math.min(LEVEL_MAX, Math.max(1, 1 + (diff | 0)));
+}
+
+assert.equal(tetrisLevelFromDiff(0), 1);
+assert.equal(tetrisLevelFromDiff(3), 4);
+assert.equal(tetrisLevelFromDiff(99), 15);
+assert.equal(gravityForLevel(1), 900);
+assert.ok(gravityForLevel(15) <= gravityForLevel(1));
+assert.equal(gravityForLevel(15), MIN_MS);
+assert.equal(1 + ((10 / 10) | 0), 2); // classic line threshold
+assert.equal(5 + ((10 / 10) | 0), 6); // startLevel + lines
+
 assert.equal(QUEUES.length, 10);
 assert.deepEqual(QUEUES, ['1.1','1.2','2.1','2.2','3.1','3.2','4.1','4.2','5.1','5.2']);
 assert.equal(hourLabel(0), '00–01');

@@ -1,17 +1,25 @@
 /* One Day in Kyiv — "Кості світла" dice: guess hours of electricity */
 (function () {
   'use strict';
+  /** Diff hours → Outage Tetris start level (1 = easy; caps at 15). */
+  const TETRIS_LEVEL_MAX = 15;
+  function tetrisLevelFromDiff(diff) {
+    return Math.min(TETRIS_LEVEL_MAX, Math.max(1, 1 + (diff | 0)));
+  }
+
   const T = {
-    ua: { title: 'Кості світла', guess: 'Скільки годин світла сьогодні буде?', hold: '🎲 Затисни й відпусти', shaking: 'Трусимо… відпусти!', hint: 'Затисни кнопку або кості, щоб потрусити, відпусти — кидок', again: 'Грати ще раз', rolling: 'Кидаємо…',
+    ua: { title: 'Кості світла', guess: 'Скільки годин світла сьогодні буде?', hold: '🎲 Затисни й відпусти', shaking: 'Трусимо… відпусти!', hint: 'Затисни кнопку або кості, щоб потрусити, відпусти — кидок', again: 'Кинути ще раз', rolling: 'Кидаємо…',
       info: (w, b) => `⚪ ${w} год світла · ⚫ ${b} год без світла`, light: 'є світло', dark: 'немає світла',
       winTitle: 'Вгадали!', loseTitle: 'Не вгадали', winIcon: '✓', loseIcon: '✕',
       lightLbl: 'Світло', guessLbl: 'Ваш прогноз', hours: (n) => `${n} год`,
-      diff: (d) => d === 0 ? 'Точно в ціль' : `Різниця: ${d} год` },
-    en: { title: 'Power Dice', guess: 'How many hours of power today?', hold: '🎲 Hold & release', shaking: 'Shaking… let go!', hint: 'Hold the button or dice to shake, release to throw', again: 'Play again', rolling: 'Rolling…',
+      diff: (d) => d === 0 ? 'Точно в ціль · тетріс з 1 рівня' : `Різниця: ${d} год → тетріс з рівня ${tetrisLevelFromDiff(d)}`,
+      toTetris: (lvl) => `Тетріс відключень · рівень ${lvl}` },
+    en: { title: 'Power Dice', guess: 'How many hours of power today?', hold: '🎲 Hold & release', shaking: 'Shaking… let go!', hint: 'Hold the button or dice to shake, release to throw', again: 'Roll again', rolling: 'Rolling…',
       info: (w, b) => `⚪ ${w} h power · ⚫ ${b} h outage`, light: 'power on', dark: 'no power',
       winTitle: 'You got it!', loseTitle: 'Not quite', winIcon: '✓', loseIcon: '✕',
       lightLbl: 'Power', guessLbl: 'Your guess', hours: (n) => `${n} h`,
-      diff: (d) => d === 0 ? 'Exact match' : `Difference: ${d} h` },
+      diff: (d) => d === 0 ? 'Exact match · Tetris from level 1' : `Difference: ${d} h → Tetris from level ${tetrisLevelFromDiff(d)}`,
+      toTetris: (lvl) => `Outage Tetris · level ${lvl}` },
   };
   let lang = localStorage.getItem('dice-lang') || 'ua';
   const $ = (id) => document.getElementById(id);
@@ -45,6 +53,10 @@
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
     lightHours = 0;
     statsLogged = false;
+    lastDiff = 0;
+    lastTetrisLevel = 1;
+    const tb = $('tetrisBtn');
+    if (tb) tb.classList.remove('show');
   }
   async function rollDie(el, v) {
     el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll');
@@ -85,10 +97,24 @@
   }
   function onBtnClick() { if (state === 'done') { reset(); state = 'idle'; applyLang(); } }
   let lastGuess = 0;
+  let lastDiff = 0;
+  let lastTetrisLevel = 1;
+
+  function persistTetrisHandOff(diff) {
+    lastDiff = diff | 0;
+    lastTetrisLevel = tetrisLevelFromDiff(lastDiff);
+    try {
+      sessionStorage.setItem('kyiv-tetris-start-level', String(lastTetrisLevel));
+      sessionStorage.setItem('kyiv-tetris-dice-diff', String(lastDiff));
+      sessionStorage.setItem('kyiv-tetris-from-dice', '1');
+    } catch (_) {}
+  }
+
   function showResult(g, animate) {
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(true);
     lastGuess = g;
     const r = $('result'), L = T[lang], win = lightHours === g, diff = Math.abs(lightHours - g);
+    persistTetrisHandOff(diff);
     if (!statsLogged && window.KyivStats) {
       statsLogged = true;
       const deltas = { runs: 1 };
@@ -104,6 +130,11 @@
     $('resultLightVal').textContent = L.hours(lightHours);
     $('resultGuessVal').textContent = L.hours(g);
     $('resultDiff').textContent = L.diff(diff);
+    const tb = $('tetrisBtn');
+    if (tb) {
+      tb.classList.add('show');
+      tb.textContent = L.toTetris(lastTetrisLevel);
+    }
   }
   function applyLang() {
     const L = T[lang];
@@ -115,6 +146,15 @@
     $('lgL').textContent = L.light; $('lgD').textContent = L.dark;
     $('btn').textContent = state === 'done' ? L.again : state === 'holding' ? L.shaking : state === 'throwing' ? L.rolling : L.hold;
     $('btn').disabled = state === 'throwing';
+    const tb = $('tetrisBtn');
+    if (tb) {
+      if (state === 'done') {
+        tb.classList.add('show');
+        tb.textContent = L.toTetris(lastTetrisLevel || tetrisLevelFromDiff(lastDiff));
+      } else {
+        tb.classList.remove('show');
+      }
+    }
     if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(state === 'done');
     if (!lastInfo || state === 'idle') $('rollInfo').textContent = state === 'done' ? '' : L.hint;
     if (lastInfo) $('rollInfo').textContent = L.info(lastInfo[0], lastInfo[1]);
@@ -133,10 +173,16 @@
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   $('btn').addEventListener('click', onBtnClick);
+  $('tetrisBtn').addEventListener('click', () => {
+    if (state !== 'done') return;
+    persistTetrisHandOff(lastDiff);
+    location.href = '../tetris/';
+  });
   window.addEventListener('pointerup', release);
   window.__dice = {
     startHold: () => startHold(),
     release,
+    tetrisLevelFromDiff,
     /** Test/helper: paint a finished day and show the result card (does not roll). */
     forceResult(hours, guess) {
       reset();
@@ -157,7 +203,15 @@
       state,
       lightHours,
       painted: cells.filter((c) => !c.classList.contains('empty')).length,
-      result: state === 'done' ? { win: lightHours === lastGuess, lightHours, guess: lastGuess } : null,
+      result: state === 'done'
+        ? {
+          win: lightHours === lastGuess,
+          lightHours,
+          guess: lastGuess,
+          diff: lastDiff,
+          tetrisLevel: lastTetrisLevel,
+        }
+        : null,
     }),
   };
   applyLang();

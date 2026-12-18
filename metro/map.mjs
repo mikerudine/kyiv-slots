@@ -120,6 +120,20 @@ export const TERMINALS = [
   'chervonyi_khutir',
 ];
 
+/**
+ * Fortune-wheel order (6 wedges). Opposite seats are +3 mod 6 —
+ * same-line terminals are never opposite, so two facing arrows
+ * always pick different lines.
+ */
+export const WHEEL_ORDER = [
+  'akademmistechko', // m1
+  'lisova', // m1 (adjacent OK)
+  'heroiv_dnipra', // m2
+  'syrets', // m3  ↔ opposite akademmistechko
+  'teremky', // m2  ↔ opposite lisova
+  'chervonyi_khutir', // m3  ↔ opposite heroiv_dnipra
+];
+
 export function stationName(id, lang = 'ua') {
   const s = STATIONS.get(id);
   if (!s) return id;

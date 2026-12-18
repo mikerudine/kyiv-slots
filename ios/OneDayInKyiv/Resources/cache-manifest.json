@@ -89,6 +89,7 @@
     "tetris/audio/figure-roll.mp3",
     "tetris/audio/line-success.mp3",
     "tetris/game.js",
-    "tetris/index.html"
+    "tetris/index.html",
+    "tetris/dice-phase.js"
   ]
 }
