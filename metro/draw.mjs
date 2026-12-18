@@ -63,7 +63,11 @@ export function drawScene(ctx, layout, state, opts = {}) {
   }
 
   drawBackdrop(ctx, W, H);
-  drawCarShell(ctx, layout, state);
+  if (state.scene === 'platform') {
+    drawPlatformShell(ctx, layout, state);
+  } else {
+    drawCarShell(ctx, layout, state);
+  }
   drawFloor(ctx, layout, state);
   drawSeatBenches(ctx, boardX, boardY, cell);
   drawPoles(ctx, boardX, boardY, cell);
@@ -83,6 +87,7 @@ export function drawScene(ctx, layout, state, opts = {}) {
   }
 
   drawDoors(ctx, layout, state, opts.doorOpen || 0, lang);
+  if (state.scene === 'platform') drawPlatformTrain(ctx, layout, state);
   ctx.restore();
   drawEventOverlay(ctx, layout, state, lang);
   drawDoorsPhaseBanner(ctx, layout, state, lang);
@@ -141,6 +146,143 @@ function drawCarShell(ctx, layout, state) {
     ctx.ellipse(lx, boardY - Math.min(16, padT * 0.4), 9, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** Platform apron around the crowd board (tiles + track edge). */
+function drawPlatformShell(ctx, layout, state) {
+  const { boardX, boardY, cell, padL, padR, padT, padB } = layout;
+  const x = boardX - padL;
+  const y = boardY - padT;
+  const w = SIZE * cell + padL + padR;
+  const h = SIZE * cell + padT + padB;
+
+  roundRect(ctx, x, y, w, h, 22);
+  const body = ctx.createLinearGradient(x, y, x, y + h);
+  body.addColorStop(0, '#3d4654');
+  body.addColorStop(0.55, '#2f3642');
+  body.addColorStop(1, '#252b36');
+  ctx.fillStyle = body;
+  ctx.fill();
+  inkStroke(ctx, 3.5);
+  ctx.stroke();
+
+  // Yellow safety strip toward boarding side
+  const side = state.exitSide;
+  ctx.fillStyle = '#e8c84a';
+  ctx.globalAlpha = 0.85;
+  if (side === 'left') ctx.fillRect(x + 6, y + 14, 7, h - 28);
+  else if (side === 'right') ctx.fillRect(x + w - 13, y + 14, 7, h - 28);
+  else if (side === 'top') ctx.fillRect(x + 14, y + 6, w - 28, 7);
+  else ctx.fillRect(x + 14, y + h - 13, w - 28, 7);
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Simple comic train sliding along the boarding edge.
+ * trainAnim: 0 = docked, 1 = fully off-screen.
+ */
+function drawPlatformTrain(ctx, layout, state) {
+  const { boardX, boardY, cell, padL, padR, padT, padB, W, H } = layout;
+  const side = state.exitSide || 'right';
+  const anim = Math.max(0, Math.min(1, state.trainAnim || 0));
+  const phase = state.trainPhase || 'docked';
+  if (phase === 'depart' && anim >= 0.98) return;
+  if (phase === 'arrive' && anim >= 0.98) return;
+
+  const boardW = SIZE * cell;
+  const boardH = SIZE * cell;
+  const carLen = boardW * 0.92;
+  const carTh = Math.max(22, Math.min(padL, padR, padT, padB) * 0.72 || 28);
+  const travel = Math.max(W, H) * 1.15;
+
+  let x;
+  let y;
+  let w;
+  let h;
+  let along = 0;
+
+  if (side === 'left' || side === 'right') {
+    w = carTh;
+    h = carLen;
+    const baseX = side === 'left'
+      ? boardX - padL + 4
+      : boardX + boardW + padR - carTh - 4;
+    const baseY = boardY + (boardH - carLen) * 0.5;
+    // Depart upward, arrive from below (or reverse on arrive for variety)
+    const dir = phase === 'arrive' ? 1 : -1;
+    along = dir * anim * travel;
+    x = baseX;
+    y = baseY + along;
+  } else {
+    w = carLen;
+    h = carTh;
+    const baseX = boardX + (boardW - carLen) * 0.5;
+    const baseY = side === 'top'
+      ? boardY - padT + 4
+      : boardY + boardH + padB - carTh - 4;
+    const dir = phase === 'arrive' ? 1 : -1;
+    along = dir * anim * travel;
+    x = baseX + along;
+    y = baseY;
+  }
+
+  ctx.save();
+  ctx.globalAlpha = phase === 'docked' ? 1 : 0.92;
+
+  // Body
+  roundRect(ctx, x, y, w, h, 10);
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#5b8fa8');
+  g.addColorStop(0.5, '#4a7a92');
+  g.addColorStop(1, '#3a6278');
+  ctx.fillStyle = g;
+  ctx.fill();
+  inkStroke(ctx, 2.5);
+  ctx.stroke();
+
+  // Windows / doors stripe
+  const vertical = side === 'left' || side === 'right';
+  ctx.fillStyle = '#dce9f0';
+  if (vertical) {
+    const ww = Math.max(6, w * 0.45);
+    const wx = x + (w - ww) * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const wy = y + h * (0.12 + i * 0.2);
+      roundRect(ctx, wx, wy, ww, h * 0.12, 3);
+      ctx.fill();
+      inkStroke(ctx, 1.2);
+      ctx.stroke();
+    }
+  } else {
+    const wh = Math.max(6, h * 0.45);
+    const wy = y + (h - wh) * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const wx = x + w * (0.12 + i * 0.2);
+      roundRect(ctx, wx, wy, w * 0.12, wh, 3);
+      ctx.fill();
+      inkStroke(ctx, 1.2);
+      ctx.stroke();
+    }
+  }
+
+  // Headlight when arriving
+  if (phase === 'arrive' && anim > 0.15) {
+    ctx.fillStyle = '#ffe9a8';
+    ctx.globalAlpha = 0.75;
+    if (vertical) {
+      const cy = along > 0 ? y : y + h;
+      ctx.beginPath();
+      ctx.arc(x + w * 0.5, cy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const cx = along > 0 ? x : x + w;
+      ctx.beginPath();
+      ctx.arc(cx, y + h * 0.5, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
 }
 
 function drawFloor(ctx, layout, state) {
@@ -451,12 +593,20 @@ function drawDoorsPhaseBanner(ctx, layout, state, lang = 'ua') {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (state.scene === 'platform') {
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillText(
-      lang === 'en' ? 'PLATFORM — BOARD THE TRAIN!' : 'ПЕРРОН — ЗАХОДЬ У ВАГОН!',
-      W * 0.5,
-      H * 0.11,
-    );
+    if (state.phase === 'waitTrain') {
+      ctx.fillStyle = '#94a3b8';
+      const waitMsg = state.trainPhase === 'arrive'
+        ? (lang === 'en' ? 'NEXT TRAIN…' : 'НАСТУПНИЙ ПОЇЗД…')
+        : (lang === 'en' ? 'TRAIN LEFT — WAIT' : 'ПОЇЗД ПІШОВ — ЧЕКАЙ');
+      ctx.fillText(waitMsg, W * 0.5, H * 0.11);
+    } else {
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(
+        lang === 'en' ? 'PLATFORM — BOARD THE TRAIN!' : 'ПЕРРОН — ЗАХОДЬ У ВАГОН!',
+        W * 0.5,
+        H * 0.11,
+      );
+    }
   } else {
     const transfer = isLineChangeNext(state);
     if (transfer) ctx.fillStyle = '#7dd3fc';

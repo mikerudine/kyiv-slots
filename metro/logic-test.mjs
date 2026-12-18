@@ -5,7 +5,7 @@ import {
   tick, RIDE_SEC, DOORS_OPEN_SEC, PLATFORM_SEC, continueJourney, reverseJourney,
   atJourneyGoal, clearKind, missKind, isLineChangeNext, startPlatform,
   oppositeExitSide, scoreSeconds, rollReboardBonus, BONUS_MIN_SEC, BONUS_MAX_SEC,
-  NEXT_TRAIN_PENALTY_SEC, TERMINALS, WHEEL_ORDER,
+  NEXT_TRAIN_WAIT_SEC, TERMINALS, WHEEL_ORDER,
   shortestPath, compressPath, pickRandomTrip,
   STATIONS, stationName,
 } from './logic.mjs';
@@ -176,6 +176,7 @@ assert(EVENT_KINDS.includes('shake') && EVENT_KINDS.includes('brake'), 'event ki
 }
 
 assert(PLATFORM_SEC === 20, 'platform window');
+assert(NEXT_TRAIN_WAIT_SEC === 3.5, 'next train wait');
 assert(BONUS_MIN_SEC === 5 && BONUS_MAX_SEC === 10, 'bonus range');
 {
   const b = rollReboardBonus(() => 0);
@@ -235,7 +236,7 @@ assert(BONUS_MIN_SEC === 5 && BONUS_MAX_SEC === 10, 'bonus range');
   assert(scoreSeconds(g) > 0.9 && scoreSeconds(g) < 1.2, 'only overflow scored');
 }
 
-// Platform start
+// Platform start → miss → wait for next train → retry (same station)
 {
   const g = createGame(0, { fixed: true });
   startRound(g);
@@ -245,22 +246,32 @@ assert(BONUS_MIN_SEC === 5 && BONUS_MAX_SEC === 10, 'bonus range');
   const plat = startPlatform(g, () => 0.5);
   assert(plat.scene === 'platform', 'platform scene');
   assert(plat.phase === 'doors' && plat.doorsOpen, 'platform doors open');
+  assert(plat.trainPhase === 'docked', 'train docked');
   assert(plat.exitSide === 'left', 'platform door opposite car exit');
   assert(oppositeExitSide('left') === 'right', 'opposite left→right');
   assert(oppositeExitSide('top') === 'bottom', 'opposite top→bottom');
   assert(plat.pendingReboardBonus >= BONUS_MIN_SEC, 'reboard bonus ready');
   assert(scoreSeconds(plat) === 40, 'score carried to platform');
+  const station = plat.stationId;
   const missP = tick(plat, PLATFORM_SEC + 0.05);
-  assert(missP.missedPlatform && plat.failKind === 'platform', 'missed platform');
+  assert(missP.missedPlatform, 'missed platform');
+  assert(!plat.over, 'stay on platform after miss');
+  assert(plat.phase === 'waitTrain', 'waiting for next train');
+  assert(plat.trainPhase === 'depart', 'train departing');
   const afterPlat = scoreSeconds(plat);
   assert(afterPlat >= 40 + PLATFORM_SEC - 0.2, 'platform time counted');
-  const next = continueJourney(plat, () => 0.5, {
-    pendingBonus: 0,
-    scorePenalty: NEXT_TRAIN_PENALTY_SEC,
-  });
+  // Mid-wait: still waiting, score ticking
+  tick(plat, NEXT_TRAIN_WAIT_SEC * 0.3);
+  assert(plat.phase === 'waitTrain' && plat.trainAnim > 0.2, 'train sliding away');
+  const arrived = tick(plat, NEXT_TRAIN_WAIT_SEC);
+  assert(arrived.trainArrived && arrived.doorsOpened, 'next train arrives');
+  assert(plat.phase === 'doors' && plat.doorsOpen, 'doors open again');
+  assert(plat.trainPhase === 'docked' && plat.trainAnim === 0, 'new train docked');
+  assert(plat.stationId === station, 'same station retry');
+  assert(!plat.over, 'still playing');
   assert(
-    Math.abs(scoreSeconds(next) - (afterPlat + NEXT_TRAIN_PENALTY_SEC)) < 0.2,
-    'next-train penalty',
+    scoreSeconds(plat) >= afterPlat + NEXT_TRAIN_WAIT_SEC - 0.3,
+    'wait time counted in score',
   );
 }
 

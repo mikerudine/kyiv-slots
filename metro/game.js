@@ -5,7 +5,7 @@ import {
   continueJourney, reverseJourney, atJourneyGoal, hasMoreStops,
   stationName, STATIONS, LINES, WHEEL_ORDER, journeyGoalId, clearKind,
   isLineChangeNext, peekNextStationId, startPlatform, scoreSeconds,
-  NEXT_TRAIN_PENALTY_SEC,
+  PLATFORM_SEC, NEXT_TRAIN_WAIT_SEC,
 } from './logic.mjs';
 import { drawScene, hitPiece, computeLayout } from './draw.mjs';
 
@@ -22,7 +22,10 @@ const I18N = {
     title: 'Вагон метро',
     hint: (side, chaos, phase, transfer, scene) => {
       if (scene === 'platform') {
-        return `ПЕРРОН · 8 с · протолкайся до дверей ${exitLabel(side, 'ua')} і зайди у вагон!`;
+        if (phase === 'waitTrain') {
+          return 'Поїзд пішов · чекай наступний (кілька секунд) і знову в двері';
+        }
+        return `ПЕРРОН · ${PLATFORM_SEC} с · протолкайся до дверей ${exitLabel(side, 'ua')} і зайди у вагон!`;
       }
       if (phase === 'doors') {
         return transfer
@@ -38,6 +41,7 @@ const I18N = {
     phaseRide: 'Їдемо',
     phaseDoors: 'ВИПУСК',
     phasePlatform: 'ПЕРРОН',
+    phaseWait: 'ЧЕКАЙ',
     phaseTransfer: 'ПЕРЕСАДКА',
     start: 'Поїхали',
     spin: 'Крутити!',
@@ -67,7 +71,8 @@ const I18N = {
     flashBonus: (n) => `Бонус +${n} с на наступну їзду`,
     flashShove: 'Натовп заштовхує тебе в кінець!',
     flashSkipped: 'Звичайна зупинка — їдемо далі',
-    flashMissedPlatform: 'Не встиг · чекай наступний поїзд',
+    flashMissedPlatform: 'Не встиг · поїзд пішов',
+    flashTrainHere: 'Наступний поїзд · заходь!',
     flashNext: (name) => `Далі: ${name}`,
     flashTransferSoonTitle: (name) => `ПЕРЕСАДКА · ${name}`,
     flashTransferSoonBody: (line) => `Треба реально вийти → ${line} гілка`,
@@ -83,6 +88,7 @@ const I18N = {
     overlayBody: (from, to, stops) =>
       `Квиток: ${from} → ${to}\nЗупинки: ${stops}\n\n` +
       `Звичайна зупинка: випусти людей → перрон → зайди знову (бонус 5–10 с).\n` +
+      `Не встиг у вагон — чекай наступний (~${NEXT_TRAIN_WAIT_SEC} с) і знову.\n` +
       `Не встиг вийти на звичайній — просто їдемо далі.\n` +
       `Проїхав пересадку або свою кінцеву — розвертаємось.\n` +
       `Рахунок у секундах (менше краще), без бонусних.`,
@@ -91,7 +97,10 @@ const I18N = {
     title: 'Metro car',
     hint: (side, chaos, phase, transfer, scene) => {
       if (scene === 'platform') {
-        return `PLATFORM · 8s · push to the doors ${exitLabel(side, 'en')} and board!`;
+        if (phase === 'waitTrain') {
+          return 'Train left · wait a few seconds for the next one, then board again';
+        }
+        return `PLATFORM · ${PLATFORM_SEC}s · push to the doors ${exitLabel(side, 'en')} and board!`;
       }
       if (phase === 'doors') {
         return transfer
@@ -107,6 +116,7 @@ const I18N = {
     phaseRide: 'Riding',
     phaseDoors: 'LET OFF',
     phasePlatform: 'PLATFORM',
+    phaseWait: 'WAIT',
     phaseTransfer: 'TRANSFER',
     start: 'Ride',
     spin: 'Spin!',
@@ -136,7 +146,8 @@ const I18N = {
     flashBonus: (n) => `Bonus +${n}s on the next ride`,
     flashShove: 'Crowd shoves you to the back!',
     flashSkipped: 'Ordinary stop — riding on',
-    flashMissedPlatform: 'Too late · wait for the next train',
+    flashMissedPlatform: 'Too late · train left',
+    flashTrainHere: 'Next train · board!',
     flashNext: (name) => `Next: ${name}`,
     flashTransferSoonTitle: (name) => `TRANSFER · ${name}`,
     flashTransferSoonBody: (line) => `Leave for real → ${line} line`,
@@ -152,6 +163,7 @@ const I18N = {
     overlayBody: (from, to, stops) =>
       `Ticket: ${from} → ${to}\nStops: ${stops}\n\n` +
       `Normal stop: let people off → platform → reboard (+5–10s bonus).\n` +
+      `Miss the train — wait ~${NEXT_TRAIN_WAIT_SEC}s for the next one and try again.\n` +
       `Miss a normal stop — the train just continues.\n` +
       `Miss a transfer or your terminal — we turn around.\n` +
       `Score in seconds (lower better), bonus time excluded.`,
@@ -484,6 +496,7 @@ function recordEscapeStats() {
 function refreshHud() {
   const L = t();
   const doors = state.phase === 'doors';
+  const waiting = state.phase === 'waitTrain';
   const transfer = isLineChangeNext(state);
   const platform = state.scene === 'platform';
   els.hint.textContent = L.hint(
@@ -492,20 +505,21 @@ function refreshHud() {
   refreshRouteCard();
   els.moves.textContent = L.moves(state.moves);
   if (els.score) els.score.textContent = L.score(scoreSeconds(state));
-  if (platform) els.phase.textContent = L.phasePlatform;
+  if (waiting) els.phase.textContent = L.phaseWait;
+  else if (platform) els.phase.textContent = L.phasePlatform;
   else if (doors && transfer) els.phase.textContent = L.phaseTransfer;
   else els.phase.textContent = doors ? L.phaseDoors : L.phaseRide;
-  els.phase.classList.toggle('doors', doors || platform);
+  els.phase.classList.toggle('doors', doors || platform || waiting);
   els.timer.textContent = fmtTime(state.timeLeft);
   const ratio = state.timeMax > 0 ? state.timeLeft / state.timeMax : 0;
   els.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
-  const warn = doors || (ratio < 0.35 && ratio >= 0.18);
+  const warn = doors || waiting || (ratio < 0.35 && ratio >= 0.18);
   const danger = doors || ratio < 0.18;
   els.timer.classList.toggle('warn', warn && !danger);
   els.timer.classList.toggle('danger', danger);
   els.fill.classList.toggle('warn', warn && !danger);
   els.fill.classList.toggle('danger', danger);
-  els.timerBlock.classList.toggle('doors', doors);
+  els.timerBlock.classList.toggle('doors', doors || waiting);
   els.pauseBtn.classList.toggle('hidden', !state.started || state.over || transitioning);
 }
 
@@ -662,20 +676,21 @@ async function afterBoarded() {
 }
 
 async function afterMissedPlatform() {
+  // Stay on the platform — train leaves; tick drives the short wait + retry
   if (transitioning) return;
-  transitioning = true;
-  hideOverlay();
   const L = t();
-  const nextName = peekNextStationName(state, false);
-  await flashBrief(L.flashMissedPlatform, L.flashNext(nextName), 'miss', 1200);
-  beginState(continueJourney(state, Math.random, {
-    pendingBonus: 0,
-    scorePenalty: NEXT_TRAIN_PENALTY_SEC,
-  }), { autoStart: true });
-  transitioning = false;
+  doorOpen = 0;
+  flashBrief(L.flashMissedPlatform, '', 'miss', 900);
   refreshHud();
   paint();
-  if (isLineChangeNext(state)) maybeAnnounceTransfer();
+}
+
+async function afterTrainArrived() {
+  const L = t();
+  doorOpen = 0.85;
+  flashBrief(L.flashTrainHere, '', '', 800);
+  refreshHud();
+  paint();
 }
 
 async function afterSkippedStop() {
@@ -821,13 +836,14 @@ function loop(ts) {
     const ev = tick(state, dt);
     if (ev.blackoutStarted || ev.shuffled || ev.doorsOpened) drag = null;
     if (ev.doorsOpened) {
-      doorOpen = 0.15;
+      doorOpen = state.scene === 'platform' ? 0.85 : 0.15;
       if (state.scene !== 'platform' && isLineChangeNext(state)) maybeAnnounceTransfer();
     }
+    if (ev.missedPlatform) afterMissedPlatform();
+    if (ev.trainArrived) afterTrainArrived();
     if (!before && state.over && !state.won) {
       if (ev.skippedStop) afterSkippedStop();
-      else if (ev.missedPlatform) afterMissedPlatform();
-      else showOverlay();
+      else if (!ev.missedPlatform) showOverlay();
     }
     refreshHud();
   }

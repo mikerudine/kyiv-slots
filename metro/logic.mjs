@@ -1,8 +1,9 @@
 /**
  * Kyiv metro car — Rush Hour on the real Kyiv Metro map.
  * Ticket: terminal → terminal. Normal stop: exit to let passengers off, then
- * fight through the platform to reboard (bonus 5–10s next ride). Miss a normal
- * stop → train continues. Miss a transfer (or your terminal) → train turns around.
+ * fight through the platform to reboard (bonus 5–10s next ride). Miss boarding →
+ * wait ~3.5s for the next train and try again. Miss a normal stop → train continues.
+ * Miss a transfer (or your terminal) → train turns around.
  * Score = seconds played (lower better), excluding ride-bonus free time.
  */
 
@@ -32,8 +33,10 @@ export const PLATFORM_SEC = 20;
 /** Bonus seconds granted for the next ride after a successful reboard */
 export const BONUS_MIN_SEC = 5;
 export const BONUS_MAX_SEC = 10;
-/** Score penalty when you miss the platform and wait for the next train */
-export const NEXT_TRAIN_PENALTY_SEC = 20;
+/** Seconds until the next train after missing a boarding (depart + arrive) */
+export const NEXT_TRAIN_WAIT_SEC = 3.5;
+/** @deprecated kept for callers; wait time is scored live during NEXT_TRAIN_WAIT_SEC */
+export const NEXT_TRAIN_PENALTY_SEC = NEXT_TRAIN_WAIT_SEC;
 
 export function rollReboardBonus(rng = Math.random) {
   return BONUS_MIN_SEC + ((rng() * (BONUS_MAX_SEC - BONUS_MIN_SEC + 1)) | 0);
@@ -312,13 +315,17 @@ function buildState(lvl, journey, { chaosForce = false } = {}) {
     exitRow: lvl.exitSide === 'left' || lvl.exitSide === 'right' ? lvl.exitIndex : 0,
     /** @type {'car'|'platform'} */
     scene: 'car',
-    /** @type {'ride'|'doors'} */
+    /** @type {'ride'|'doors'|'waitTrain'} */
     phase: 'ride',
     rideLeft: ride,
     /** Free ride time from prior reboard bonus — does not count toward score */
     rideBonusLeft: bonus,
     doorsLeft: DOORS_OPEN_SEC,
     doorsOpen: false,
+    /** @type {'docked'|'depart'|'arrive'|null} platform train motion */
+    trainPhase: null,
+    /** 0 = at doors, 1 = fully off-screen */
+    trainAnim: 0,
     timeLeft: ride,
     timeMax: ride,
     pieces: clonePieces(lvl.pieces),
@@ -426,6 +433,8 @@ export function startPlatform(state, rng = Math.random) {
   next.exitSide = boardSide;
   next.exitIndex = Math.max(0, Math.min(SIZE - 1, lane));
   next.exitRow = boardSide === 'left' || boardSide === 'right' ? next.exitIndex : 0;
+  next.trainPhase = 'docked';
+  next.trainAnim = 0;
 
   // Pin YOU on the exit lane, far from the boarding doors (must push through)
   const you = next.pieces.find((p) => p.kind === 'you');
@@ -445,7 +454,67 @@ export function startPlatform(state, rng = Math.random) {
   next.exitSide = boardSide;
   next.exitIndex = Math.max(0, Math.min(SIZE - 1, lane));
   next.exitRow = boardSide === 'left' || boardSide === 'right' ? next.exitIndex : 0;
+  next.trainPhase = 'docked';
+  next.trainAnim = 0;
   return next;
+}
+
+/** Missed boarding — doors shut, train leaves; wait briefly for the next one. */
+export function beginNextTrainWait(state) {
+  state.phase = 'waitTrain';
+  state.doorsOpen = false;
+  state.doorsLeft = 0;
+  state.timeLeft = NEXT_TRAIN_WAIT_SEC;
+  state.timeMax = NEXT_TRAIN_WAIT_SEC;
+  state.trainPhase = 'depart';
+  state.trainAnim = 0;
+  state.selectedId = null;
+  state.over = false;
+  state.won = false;
+  state.failKind = 'platform';
+  state.blackout = 'off';
+  state.shake = 0;
+  return state;
+}
+
+/** Next train at the platform — open doors and reshuffle the crowd. */
+export function reopenPlatform(state, rng = Math.random) {
+  const side = state.exitSide;
+  const lane = state.exitIndex | 0;
+  state.phase = 'doors';
+  state.doorsOpen = true;
+  state.doorsLeft = PLATFORM_SEC;
+  state.timeLeft = PLATFORM_SEC;
+  state.timeMax = PLATFORM_SEC;
+  state.trainPhase = 'docked';
+  state.trainAnim = 0;
+  state.pendingReboardBonus = rollReboardBonus(rng);
+  state.selectedId = null;
+  state.over = false;
+  state.won = false;
+  state.failKind = undefined;
+  state.stationCleared = false;
+  state.started = true;
+
+  const you = state.pieces.find((p) => p.kind === 'you');
+  if (you) {
+    if (side === 'left' || side === 'right') {
+      you.axis = 'h';
+      you.r = Math.max(0, Math.min(SIZE - 1, lane));
+      you.c = side === 'left' ? SIZE - you.len : 0;
+    } else {
+      you.axis = 'v';
+      you.c = Math.max(0, Math.min(SIZE - 1, lane));
+      you.r = side === 'top' ? SIZE - you.len : 0;
+    }
+  }
+  scatterPieces(state, rng);
+  state.exitSide = side;
+  state.exitIndex = Math.max(0, Math.min(SIZE - 1, lane));
+  state.exitRow = side === 'left' || side === 'right' ? state.exitIndex : 0;
+  state.trainPhase = 'docked';
+  state.trainAnim = 0;
+  return state;
 }
 
 export function journeyGoalId(state) {
@@ -829,14 +898,16 @@ export function slideLimits(state, piece) {
 }
 
 export function selectPiece(state, id) {
-  if (state.over || !state.started || state.blackout !== 'off') return state;
+  if (state.over || !state.started || state.blackout !== 'off' || state.phase === 'waitTrain') {
+    return state;
+  }
   const p = state.pieces.find((x) => x.id === id);
   state.selectedId = p ? p.id : null;
   return state;
 }
 
 export function movePiece(state, id, delta) {
-  if (state.over || !state.started || state.blackout !== 'off') {
+  if (state.over || !state.started || state.blackout !== 'off' || state.phase === 'waitTrain') {
     return { ok: false, reason: 'idle' };
   }
   const piece = state.pieces.find((p) => p.id === id);
@@ -1074,7 +1145,7 @@ function applyEventAction(state) {
 }
 
 /**
- * @returns {{ shuffled?: boolean, blackoutStarted?: boolean, eventKind?: EventKind, doorsOpened?: boolean, missedStop?: boolean, skippedStop?: boolean, missedPlatform?: boolean }}
+ * @returns {{ shuffled?: boolean, blackoutStarted?: boolean, eventKind?: EventKind, doorsOpened?: boolean, missedStop?: boolean, skippedStop?: boolean, missedPlatform?: boolean, trainArrived?: boolean }}
  */
 export function tick(state, dtSec) {
   if (!state.started || state.over) return {};
@@ -1107,7 +1178,32 @@ export function tick(state, dtSec) {
       state.selectedId = null;
       out.doorsOpened = true;
     }
+  } else if (state.phase === 'waitTrain') {
+    addScore(state, dt);
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    state.timeMax = NEXT_TRAIN_WAIT_SEC;
+    const elapsed = NEXT_TRAIN_WAIT_SEC - state.timeLeft;
+    const departShare = 0.42;
+    if (elapsed < NEXT_TRAIN_WAIT_SEC * departShare) {
+      state.trainPhase = 'depart';
+      state.trainAnim = Math.min(1, elapsed / (NEXT_TRAIN_WAIT_SEC * departShare));
+    } else {
+      state.trainPhase = 'arrive';
+      const t = (elapsed - NEXT_TRAIN_WAIT_SEC * departShare)
+        / (NEXT_TRAIN_WAIT_SEC * (1 - departShare));
+      state.trainAnim = Math.max(0, 1 - Math.min(1, t));
+    }
+    if (state.timeLeft <= 0) {
+      reopenPlatform(state);
+      out.trainArrived = true;
+      out.doorsOpened = true;
+      return out;
+    }
   } else if (state.phase === 'doors') {
+    if (state.scene === 'platform') {
+      state.trainPhase = 'docked';
+      state.trainAnim = 0;
+    }
     addScore(state, dt);
     state.doorsLeft = Math.max(0, state.doorsLeft - dt);
     state.timeLeft = state.doorsLeft;
@@ -1118,9 +1214,7 @@ export function tick(state, dtSec) {
       state.blackout = 'off';
       state.shake = 0;
       if (state.scene === 'platform') {
-        state.over = true;
-        state.won = false;
-        state.failKind = 'platform';
+        beginNextTrainWait(state);
         out.missedPlatform = true;
         return out;
       }
@@ -1143,7 +1237,8 @@ export function tick(state, dtSec) {
     }
   }
 
-  // Chaos events (during ride and the frantic door window)
+  // Chaos events (during ride and the frantic door window — not while waiting for a train)
+  if (state.phase === 'waitTrain') return out;
   if (state.blackout === 'off') {
     if (state.blackoutEvery > 0) {
       state.nextBlackoutIn -= dtSec;
