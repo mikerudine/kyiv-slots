@@ -235,15 +235,8 @@ export function createGame(levelIndex = 0, opts = {}) {
   if (opts.originId && opts.destId && opts.originId !== opts.destId) {
     const full = shortestPath(opts.originId, opts.destId);
     if (full && full.length >= 2) {
-      let path = compressPath(full, 5 + ((rng() * 3) | 0));
-      if (path[0] !== opts.originId) {
-        path = [opts.originId, ...path.filter((id) => id !== opts.originId)];
-      }
-      if (path[path.length - 1] !== opts.destId) {
-        path = [...path.filter((id) => id !== opts.destId), opts.destId];
-      }
-      path = path.filter((id, i, arr) => i === 0 || id !== arr[i - 1]);
-      if (path.length < 2) path = full.slice();
+      // Full line path — every station hop, no compression
+      const path = full.filter((id, i, arr) => i === 0 || id !== arr[i - 1]);
       return createGame(0, {
         rng,
         journey: {
@@ -253,6 +246,8 @@ export function createGame(levelIndex = 0, opts = {}) {
           index: 0,
           heading: 1,
           stopsDone: 0,
+          scoreSec: 0,
+          pendingBonus: 0,
         },
       });
     }
@@ -262,16 +257,10 @@ export function createGame(levelIndex = 0, opts = {}) {
   if (trip.originId === trip.destId) {
     throw new Error('pickRandomTrip returned same terminals');
   }
-  let path = compressPath(trip.path, 5 + ((rng() * 3) | 0));
-  // Always pin ticket ends even if compress drifted
-  if (path[0] !== trip.originId) path = [trip.originId, ...path.filter((id) => id !== trip.originId)];
-  if (path[path.length - 1] !== trip.destId) {
-    path = [...path.filter((id) => id !== trip.destId), trip.destId];
-  }
-  // Dedupe consecutive after pin
-  path = path.filter((id, i, arr) => i === 0 || id !== arr[i - 1]);
+  // Ride every station on the real path (no compress / skip)
+  const path = trip.path.filter((id, i, arr) => i === 0 || id !== arr[i - 1]);
   if (path.length < 2 || path[0] === path[path.length - 1]) {
-    path = trip.path.length >= 2 ? [trip.path[0], trip.path[trip.path.length - 1]] : trip.path.slice();
+    throw new Error('invalid trip path');
   }
   const journey = {
     originId: trip.originId,
@@ -284,6 +273,15 @@ export function createGame(levelIndex = 0, opts = {}) {
     pendingBonus: 0,
   };
   return createGame(0, { journey, rng });
+}
+
+/** Boarding door is opposite the side you just exited the car. */
+export function oppositeExitSide(side) {
+  if (side === 'right') return 'left';
+  if (side === 'left') return 'right';
+  if (side === 'top') return 'bottom';
+  if (side === 'bottom') return 'top';
+  return 'left';
 }
 
 function journeyMeta(journey) {
@@ -399,10 +397,13 @@ export function reverseJourney(state, rng = Math.random) {
 
 /**
  * After letting passengers off: crowded platform — reach the train doors to board.
+ * Doors are on the opposite side from the car exit you just used.
  */
 export function startPlatform(state, rng = Math.random) {
   const j = state.journey;
   const bonus = rollReboardBonus(rng);
+  const boardSide = oppositeExitSide(state.exitSide);
+  const lane = state.exitIndex | 0;
   const next = createGame(0, {
     rng,
     journey: journeyMeta({ ...j, pendingBonus: 0 }),
@@ -422,7 +423,28 @@ export function startPlatform(state, rng = Math.random) {
   next.stationCleared = false;
   next.tripComplete = false;
   next.moves = 0;
+  next.exitSide = boardSide;
+  next.exitIndex = Math.max(0, Math.min(SIZE - 1, lane));
+  next.exitRow = boardSide === 'left' || boardSide === 'right' ? next.exitIndex : 0;
+
+  // Pin YOU on the exit lane, far from the boarding doors (must push through)
+  const you = next.pieces.find((p) => p.kind === 'you');
+  if (you) {
+    if (boardSide === 'left' || boardSide === 'right') {
+      you.axis = 'h';
+      you.r = next.exitIndex;
+      you.c = boardSide === 'left' ? SIZE - you.len : 0;
+    } else {
+      you.axis = 'v';
+      you.c = next.exitIndex;
+      you.r = boardSide === 'top' ? SIZE - you.len : 0;
+    }
+  }
   scatterPieces(next, rng);
+  // Re-assert opposite door after scatter (scatter keeps alignment but may drift side bias)
+  next.exitSide = boardSide;
+  next.exitIndex = Math.max(0, Math.min(SIZE - 1, lane));
+  next.exitRow = boardSide === 'left' || boardSide === 'right' ? next.exitIndex : 0;
   return next;
 }
 

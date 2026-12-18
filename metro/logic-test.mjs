@@ -4,7 +4,7 @@ import {
   joltPieces, scatterPieces, passengerFidget, CHAOS_FROM_LEVEL, movePiece, EVENT_KINDS,
   tick, RIDE_SEC, DOORS_OPEN_SEC, PLATFORM_SEC, continueJourney, reverseJourney,
   atJourneyGoal, clearKind, missKind, isLineChangeNext, startPlatform,
-  scoreSeconds, rollReboardBonus, BONUS_MIN_SEC, BONUS_MAX_SEC,
+  oppositeExitSide, scoreSeconds, rollReboardBonus, BONUS_MIN_SEC, BONUS_MAX_SEC,
   NEXT_TRAIN_PENALTY_SEC, TERMINALS, WHEEL_ORDER,
   shortestPath, compressPath, pickRandomTrip,
   STATIONS, stationName,
@@ -95,8 +95,13 @@ assert(STATIONS.size >= 50, 'full station set');
   const trip = pickRandomTrip(() => 0.2);
   assert(trip.originId !== trip.destId, 'trip ends differ');
   const packed = compressPath(trip.path, 6);
-  assert(packed.length >= 2 && packed.length <= trip.path.length, 'compress');
+  assert(packed.length >= 2 && packed.length <= trip.path.length, 'compress helper still works');
   assert(packed[0] === trip.path[0] && packed[packed.length - 1] === trip.path[trip.path.length - 1], 'keep ends');
+  // Live trips use the full path — no skipped stations
+  const fullTrip = createGame(0, { originId: 'chervonyi_khutir', destId: 'heroiv_dnipra' });
+  const fullPath = shortestPath('chervonyi_khutir', 'heroiv_dnipra');
+  assert(fullTrip.journey.path.length === fullPath.length, 'play every station on the branch');
+  assert(fullTrip.journey.path.join() === fullPath.join(), 'path matches graph');
 
   // Never Lisova→Lisova (or any same terminal), even under degenerate RNG
   let same = 0;
@@ -235,9 +240,14 @@ assert(BONUS_MIN_SEC === 5 && BONUS_MAX_SEC === 10, 'bonus range');
   const g = createGame(0, { fixed: true });
   startRound(g);
   g.journey.scoreSec = 40;
+  g.exitSide = 'right';
+  g.exitIndex = 2;
   const plat = startPlatform(g, () => 0.5);
   assert(plat.scene === 'platform', 'platform scene');
   assert(plat.phase === 'doors' && plat.doorsOpen, 'platform doors open');
+  assert(plat.exitSide === 'left', 'platform door opposite car exit');
+  assert(oppositeExitSide('left') === 'right', 'opposite left→right');
+  assert(oppositeExitSide('top') === 'bottom', 'opposite top→bottom');
   assert(plat.pendingReboardBonus >= BONUS_MIN_SEC, 'reboard bonus ready');
   assert(scoreSeconds(plat) === 40, 'score carried to platform');
   const missP = tick(plat, PLATFORM_SEC + 0.05);
