@@ -2,8 +2,10 @@ import {
   createGame, startRound, slideLimits, hero, LEVELS,
   blackoutShuffle, heroAligned, isSolvable, heroEscaped, clonePieces,
   joltPieces, scatterPieces, passengerFidget, CHAOS_FROM_LEVEL, movePiece, EVENT_KINDS,
-  tick, RIDE_SEC, DOORS_OPEN_SEC, continueJourney, reverseJourney,
-  atJourneyGoal, clearKind, isLineChangeNext, TERMINALS, WHEEL_ORDER,
+  tick, RIDE_SEC, DOORS_OPEN_SEC, PLATFORM_SEC, continueJourney, reverseJourney,
+  atJourneyGoal, clearKind, missKind, isLineChangeNext, startPlatform,
+  scoreSeconds, rollReboardBonus, BONUS_MIN_SEC, BONUS_MAX_SEC,
+  NEXT_TRAIN_PENALTY_SEC, TERMINALS, WHEEL_ORDER,
   shortestPath, compressPath, pickRandomTrip,
   STATIONS, stationName,
 } from './logic.mjs';
@@ -162,8 +164,94 @@ assert(EVENT_KINDS.includes('shake') && EVENT_KINDS.includes('brake'), 'event ki
   const opened = tick(g, RIDE_SEC + 0.05);
   assert(opened.doorsOpened && g.phase === 'doors' && g.doorsOpen, 'doors open after ride');
   assert(Math.abs(g.doorsLeft - DOORS_OPEN_SEC) < 0.2, 'door window');
+  // Fixed single-station trip is the goal → miss reverses
   const missed = tick(g, DOORS_OPEN_SEC + 0.05);
-  assert(missed.missedStop && g.over && !g.won, 'missed stop when doors close');
+  assert(missed.missedStop && g.over && !g.won, 'missed terminal when doors close');
+  assert(g.failKind === 'reverse', 'terminal miss is reverse');
+}
+
+assert(PLATFORM_SEC === 8, 'platform window');
+assert(BONUS_MIN_SEC === 5 && BONUS_MAX_SEC === 10, 'bonus range');
+{
+  const b = rollReboardBonus(() => 0);
+  assert(b === BONUS_MIN_SEC, 'bonus low');
+  const b2 = rollReboardBonus(() => 0.999);
+  assert(b2 === BONUS_MAX_SEC, 'bonus high');
+}
+
+// Mid-line miss → skip forward (not reverse)
+{
+  const path = shortestPath('lisova', 'teremky');
+  let idx = 1;
+  for (let i = 0; i < path.length - 1; i++) {
+    const probe = createGame(0, {
+      journey: {
+        originId: path[0], destId: path[path.length - 1], path,
+        index: i, heading: 1, stopsDone: i, scoreSec: 0, pendingBonus: 0,
+      },
+    });
+    if (missKind(probe) === 'letOff') { idx = i; break; }
+  }
+  const g = createGame(0, {
+    journey: {
+      originId: path[0], destId: path[path.length - 1], path,
+      index: idx, heading: 1, stopsDone: idx, scoreSec: 12, pendingBonus: 0,
+    },
+  });
+  assert(missKind(g) === 'letOff', 'mid stop is letOff miss');
+  startRound(g);
+  g.blackoutEvery = 0;
+  g.nextBlackoutIn = 999;
+  g.phase = 'doors';
+  g.doorsOpen = true;
+  g.doorsLeft = 0.01;
+  const skip = tick(g, 0.05);
+  assert(skip.skippedStop && g.failKind === 'skip', 'ordinary miss skips forward');
+  assert(!skip.missedStop, 'ordinary miss is not reverse');
+}
+
+// Bonus ride time excluded from score
+{
+  const g = createGame(0, {
+    journey: {
+      originId: 'lisova', destId: 'akademmistechko',
+      path: ['lisova', 'akademmistechko'],
+      index: 0, heading: 1, stopsDone: 0, scoreSec: 0, pendingBonus: 8,
+    },
+  });
+  startRound(g);
+  g.blackoutEvery = 0;
+  g.nextBlackoutIn = 999;
+  assert(g.rideBonusLeft === 8, 'pending bonus applied');
+  tick(g, 5);
+  assert(Math.abs(scoreSeconds(g) - 0) < 0.01, 'bonus seconds not scored');
+  assert(Math.abs(g.rideBonusLeft - 3) < 0.01, 'bonus consumed');
+  tick(g, 4);
+  assert(scoreSeconds(g) > 0.9 && scoreSeconds(g) < 1.2, 'only overflow scored');
+}
+
+// Platform start
+{
+  const g = createGame(0, { fixed: true });
+  startRound(g);
+  g.journey.scoreSec = 40;
+  const plat = startPlatform(g, () => 0.5);
+  assert(plat.scene === 'platform', 'platform scene');
+  assert(plat.phase === 'doors' && plat.doorsOpen, 'platform doors open');
+  assert(plat.pendingReboardBonus >= BONUS_MIN_SEC, 'reboard bonus ready');
+  assert(scoreSeconds(plat) === 40, 'score carried to platform');
+  const missP = tick(plat, PLATFORM_SEC + 0.05);
+  assert(missP.missedPlatform && plat.failKind === 'platform', 'missed platform');
+  const afterPlat = scoreSeconds(plat);
+  assert(afterPlat >= 40 + PLATFORM_SEC - 0.2, 'platform time counted');
+  const next = continueJourney(plat, () => 0.5, {
+    pendingBonus: 0,
+    scorePenalty: NEXT_TRAIN_PENALTY_SEC,
+  });
+  assert(
+    Math.abs(scoreSeconds(next) - (afterPlat + NEXT_TRAIN_PENALTY_SEC)) < 0.2,
+    'next-train penalty',
+  );
 }
 
 // Journey reverse / continue on a real compressed path

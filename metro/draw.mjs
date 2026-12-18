@@ -450,12 +450,21 @@ function drawDoorsPhaseBanner(ctx, layout, state, lang = 'ua') {
   ctx.font = `900 ${Math.max(14, Math.floor(cell * 0.36))}px system-ui,sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const transfer = isLineChangeNext(state);
-  if (transfer) ctx.fillStyle = '#7dd3fc';
-  const banner = transfer
-    ? (lang === 'en' ? 'TRANSFER — EXIT FOR REAL!' : 'ПЕРЕСАДКА — ВИЙДИ ПО-СПРАВЖНЬОМУ!')
-    : (lang === 'en' ? 'DOORS — LET THEM OFF!' : 'ДВЕРІ — ВИПУСТИ ПАСАЖИРІВ!');
-  ctx.fillText(banner, W * 0.5, H * 0.11);
+  if (state.scene === 'platform') {
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(
+      lang === 'en' ? 'PLATFORM — BOARD THE TRAIN!' : 'ПЕРРОН — ЗАХОДЬ У ВАГОН!',
+      W * 0.5,
+      H * 0.11,
+    );
+  } else {
+    const transfer = isLineChangeNext(state);
+    if (transfer) ctx.fillStyle = '#7dd3fc';
+    const banner = transfer
+      ? (lang === 'en' ? 'TRANSFER — EXIT FOR REAL!' : 'ПЕРЕСАДКА — ВИЙДИ ПО-СПРАВЖНЬОМУ!')
+      : (lang === 'en' ? 'DOORS — LET THEM OFF!' : 'ДВЕРІ — ВИПУСТИ ПАСАЖИРІВ!');
+    ctx.fillText(banner, W * 0.5, H * 0.11);
+  }
   ctx.restore();
 }
 

@@ -4,7 +4,8 @@ import {
   startRound, tick, hero, slideLimits, exitLabel, scatterPieces,
   continueJourney, reverseJourney, atJourneyGoal, hasMoreStops,
   stationName, STATIONS, LINES, WHEEL_ORDER, journeyGoalId, clearKind,
-  isLineChangeNext, peekNextStationId,
+  isLineChangeNext, peekNextStationId, startPlatform, scoreSeconds,
+  NEXT_TRAIN_PENALTY_SEC,
 } from './logic.mjs';
 import { drawScene, hitPiece, computeLayout } from './draw.mjs';
 
@@ -19,7 +20,10 @@ const LINE_NAME = {
 const I18N = {
   ua: {
     title: 'Вагон метро',
-    hint: (side, chaos, phase, transfer) => {
+    hint: (side, chaos, phase, transfer, scene) => {
+      if (scene === 'platform') {
+        return `ПЕРРОН · 8 с · протолкайся до дверей ${exitLabel(side, 'ua')} і зайди у вагон!`;
+      }
       if (phase === 'doors') {
         return transfer
           ? `ДВЕРІ · 5 с · ПЕРЕСАДКА! Вийди ${exitLabel(side, 'ua')} по-справжньому`
@@ -29,10 +33,11 @@ const I18N = {
         ? `Увага · пересадка · двері ${exitLabel(side, 'ua')} — треба реально вийти`
         : chaos
           ? `Знову в кінці вагона · двері ${exitLabel(side, 'ua')} · хтось їде сам`
-          : `30 с — до дверей ${exitLabel(side, 'ua')}, випустити людей. Потім 5 с.`;
+          : `30 с — до дверей ${exitLabel(side, 'ua')}, випустити людей. Далі — перрон.`;
     },
     phaseRide: 'Їдемо',
     phaseDoors: 'ВИПУСК',
+    phasePlatform: 'ПЕРРОН',
     phaseTransfer: 'ПЕРЕСАДКА',
     start: 'Поїхали',
     spin: 'Крутити!',
@@ -50,17 +55,19 @@ const I18N = {
     pauseBody: 'Торкніться, щоб продовжити',
     winTripTitle: 'Своя зупинка!',
     transferTitle: 'Пересадка!',
-    loseTitle: 'Проїхав зупинку',
-    winTripBody: (moves, dest) =>
-      `${dest} — нарешті виходиш сам · ${moves} рухів.\nКвиток погашено.`,
+    loseTitle: 'Проїхав пересадку',
+    winTripBody: (moves, dest, score) =>
+      `${dest} — нарешті виходиш сам · ${moves} рухів.\nЧас: ${score} с (менше — краще).\nБонусні секунди в рахунок не входять.`,
     transferBody: (here, next, line) =>
       `${here}: вийшов по-справжньому.\nДалі пішки на ${next} (${line} гілка).`,
-    loseBody: (moves, nextName, back) => back
-      ? `Двері зачинилися · ${moves} рухів.\nПоїзд розвертається → ${nextName}`
-      : `Двері зачинилися · ${moves} рухів.\nЗнову тиснява на ${nextName}`,
+    loseBody: (moves, nextName) =>
+      `Двері зачинилися · ${moves} рухів.\nПроїхав пересадку — поїзд розвертається → ${nextName}`,
     flashLetOff: 'Випустив пасажирів',
-    flashReboard: 'Заходиш першим…',
+    flashPlatform: 'Перрон — заходь у вагон!',
+    flashBonus: (n) => `Бонус +${n} с на наступну їзду`,
     flashShove: 'Натовп заштовхує тебе в кінець!',
+    flashSkipped: 'Звичайна зупинка — їдемо далі',
+    flashMissedPlatform: 'Не встиг · чекай наступний поїзд',
     flashNext: (name) => `Далі: ${name}`,
     flashTransferSoonTitle: (name) => `ПЕРЕСАДКА · ${name}`,
     flashTransferSoonBody: (line) => `Треба реально вийти → ${line} гілка`,
@@ -72,15 +79,20 @@ const I18N = {
         : `зупинка ${n}/${total} · далі ${next}${mark}`;
     },
     moves: (n) => `Ходи: ${n}`,
+    score: (n) => `Час: ${Math.ceil(n)} с`,
     overlayBody: (from, to, stops) =>
       `Квиток: ${from} → ${to}\nЗупинки: ${stops}\n\n` +
-      `На звичайній зупинці: виходь лише випустити людей, потім знову в кінець вагона.\n` +
-      `На пересадці й кінцевій — виходь по-справжньому (це оголосимо).\n` +
-      `Не встиг — поїзд їде назад.`,
+      `Звичайна зупинка: випусти людей → перрон → зайди знову (бонус 5–10 с).\n` +
+      `Не встиг вийти на звичайній — просто їдемо далі.\n` +
+      `Проїхав пересадку або свою кінцеву — розвертаємось.\n` +
+      `Рахунок у секундах (менше краще), без бонусних.`,
   },
   en: {
     title: 'Metro car',
-    hint: (side, chaos, phase, transfer) => {
+    hint: (side, chaos, phase, transfer, scene) => {
+      if (scene === 'platform') {
+        return `PLATFORM · 8s · push to the doors ${exitLabel(side, 'en')} and board!`;
+      }
       if (phase === 'doors') {
         return transfer
           ? `DOORS · 5s · TRANSFER! Exit ${exitLabel(side, 'en')} for real`
@@ -90,10 +102,11 @@ const I18N = {
         ? `Transfer stop · doors ${exitLabel(side, 'en')} — you leave for real`
         : chaos
           ? `Back at the rear · doors ${exitLabel(side, 'en')} · someone fidgets`
-          : `30s — to the doors ${exitLabel(side, 'en')} to let people off. Then 5s.`;
+          : `30s — to the doors ${exitLabel(side, 'en')} to let people off. Then platform.`;
     },
     phaseRide: 'Riding',
     phaseDoors: 'LET OFF',
+    phasePlatform: 'PLATFORM',
     phaseTransfer: 'TRANSFER',
     start: 'Ride',
     spin: 'Spin!',
@@ -111,17 +124,19 @@ const I18N = {
     pauseBody: 'Tap to resume',
     winTripTitle: 'Your stop!',
     transferTitle: 'Transfer!',
-    loseTitle: 'Missed the stop',
-    winTripBody: (moves, dest) =>
-      `${dest} — you finally leave for real · ${moves} moves.\nTicket done.`,
+    loseTitle: 'Missed the transfer',
+    winTripBody: (moves, dest, score) =>
+      `${dest} — you finally leave for real · ${moves} moves.\nTime: ${score} s (lower is better).\nBonus seconds don’t count.`,
     transferBody: (here, next, line) =>
       `${here}: you exit for real.\nWalk to ${next} (${line} line).`,
-    loseBody: (moves, nextName, back) => back
-      ? `Doors closed · ${moves} moves.\nTrain turns around → ${nextName}`
-      : `Doors closed · ${moves} moves.\nCrowd again at ${nextName}`,
+    loseBody: (moves, nextName) =>
+      `Doors closed · ${moves} moves.\nMissed the transfer — train turns around → ${nextName}`,
     flashLetOff: 'Passengers off',
-    flashReboard: 'You board first…',
+    flashPlatform: 'Platform — board the train!',
+    flashBonus: (n) => `Bonus +${n}s on the next ride`,
     flashShove: 'Crowd shoves you to the back!',
+    flashSkipped: 'Ordinary stop — riding on',
+    flashMissedPlatform: 'Too late · wait for the next train',
     flashNext: (name) => `Next: ${name}`,
     flashTransferSoonTitle: (name) => `TRANSFER · ${name}`,
     flashTransferSoonBody: (line) => `Leave for real → ${line} line`,
@@ -133,11 +148,13 @@ const I18N = {
         : `stop ${n}/${total} · next ${next}${mark}`;
     },
     moves: (n) => `Moves: ${n}`,
+    score: (n) => `Time: ${Math.ceil(n)} s`,
     overlayBody: (from, to, stops) =>
       `Ticket: ${from} → ${to}\nStops: ${stops}\n\n` +
-      `Normal stop: step out only to let people off, then get shoved to the back again.\n` +
-      `Transfer and terminal: leave for real (we’ll announce it).\n` +
-      `Miss the doors — the train rides back.`,
+      `Normal stop: let people off → platform → reboard (+5–10s bonus).\n` +
+      `Miss a normal stop — the train just continues.\n` +
+      `Miss a transfer or your terminal — we turn around.\n` +
+      `Score in seconds (lower better), bonus time excluded.`,
   },
 };
 
@@ -193,6 +210,7 @@ let wheelBuilt = false;
 const els = {
   hint: document.getElementById('hint'),
   moves: document.getElementById('movesLine'),
+  score: document.getElementById('scoreLine'),
   timer: document.getElementById('timerBig'),
   fill: document.getElementById('timerFill'),
   phase: document.getElementById('phaseTag'),
@@ -424,7 +442,9 @@ function applyLang() {
   const L = t();
   document.title = L.title + ' · One Day in Kyiv';
   const transfer = isLineChangeNext(state);
-  els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase, transfer);
+  els.hint.textContent = L.hint(
+    state.exitSide, state.chaosMode, state.phase, transfer, state.scene,
+  );
   els.lang.textContent = lang.toUpperCase();
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
@@ -444,7 +464,8 @@ function applyLang() {
 
 function shouldShowOverlay() {
   if (!state.over) return false;
-  if (!state.won) return true; // missed stop
+  if (!state.won) return state.failKind === 'reverse';
+  if (state.scene === 'platform') return false;
   const kind = clearKind(state);
   return kind === 'final' || kind === 'transfer';
 }
@@ -464,12 +485,17 @@ function refreshHud() {
   const L = t();
   const doors = state.phase === 'doors';
   const transfer = isLineChangeNext(state);
-  els.hint.textContent = L.hint(state.exitSide, state.chaosMode, state.phase, transfer);
+  const platform = state.scene === 'platform';
+  els.hint.textContent = L.hint(
+    state.exitSide, state.chaosMode, state.phase, transfer, state.scene,
+  );
   refreshRouteCard();
   els.moves.textContent = L.moves(state.moves);
-  if (doors && transfer) els.phase.textContent = L.phaseTransfer;
+  if (els.score) els.score.textContent = L.score(scoreSeconds(state));
+  if (platform) els.phase.textContent = L.phasePlatform;
+  else if (doors && transfer) els.phase.textContent = L.phaseTransfer;
   else els.phase.textContent = doors ? L.phaseDoors : L.phaseRide;
-  els.phase.classList.toggle('doors', doors);
+  els.phase.classList.toggle('doors', doors || platform);
   els.timer.textContent = fmtTime(state.timeLeft);
   const ratio = state.timeMax > 0 ? state.timeLeft / state.timeMax : 0;
   els.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
@@ -523,7 +549,11 @@ function showOverlay() {
     showTicketWheel(false);
     resetWheelUi();
     els.oTitle.textContent = L.winTripTitle;
-    els.oBody.textContent = L.winTripBody(state.moves, routeLabel(state.stationId));
+    els.oBody.textContent = L.winTripBody(
+      state.moves,
+      routeLabel(state.stationId),
+      Math.ceil(scoreSeconds(state)),
+    );
     els.oBtn.textContent = L.again;
     els.oBtn.dataset.mode = 'new';
   } else if (state.won && clearKind(state) === 'transfer') {
@@ -539,18 +569,16 @@ function showOverlay() {
     els.oBtn.dataset.mode = 'next';
   } else if (!state.won) {
     showTicketWheel(false);
-    els.oTitle.textContent = L.loseTitle;
     const nextName = peekNextStationName(state, true);
-    const willMove = state.journey && (() => {
-      const h = -(state.journey.heading || 1);
-      const n = state.journey.index + h;
-      return n >= 0 && n < state.journey.path.length;
-    })();
-    els.oBody.textContent = L.loseBody(state.moves, nextName, willMove);
+    const kind = clearKind(state);
+    els.oTitle.textContent = kind === 'final'
+      ? (lang === 'ua' ? 'Проїхав свою зупинку' : 'Missed your stop')
+      : L.loseTitle;
+    els.oBody.textContent = L.loseBody(state.moves, nextName);
     els.oBtn.textContent = L.back;
     els.oBtn.dataset.mode = 'back';
   } else {
-    // letOff should not reach overlay — hide as safety
+    // letOff / platform should not reach overlay — hide as safety
     hideOverlay();
     return;
   }
@@ -594,26 +622,38 @@ function maybeAnnounceTransfer() {
   );
 }
 
-async function playLetOffTransition() {
+async function enterPlatformScene() {
   if (transitioning) return;
   transitioning = true;
   hideOverlay();
   const L = t();
-  const nextName = peekNextStationName(state, false);
   recordEscapeStats();
-
-  await flashBrief(L.flashLetOff, '', '', 850);
+  await flashBrief(L.flashLetOff, '', '', 700);
   doorOpen = Math.max(doorOpen, 0.85);
   paint();
-  await sleep(280);
-  await flashBrief(L.flashReboard, '', '', 700);
+  await sleep(200);
+  await flashBrief(L.flashPlatform, '', '', 900);
+  beginState(startPlatform(state), { autoStart: true });
+  doorOpen = 0.85;
+  transitioning = false;
+  refreshHud();
+  paint();
+}
 
-  beginState(continueJourney(state), { autoStart: true });
-  // Visual shove: scatter once and shake
+async function afterBoarded() {
+  if (transitioning) return;
+  transitioning = true;
+  hideOverlay();
+  const L = t();
+  const bonus = state.pendingReboardBonus || 0;
+  const nextName = peekNextStationName(state, false);
+  recordEscapeStats();
+  await flashBrief(L.flashBonus(bonus), '', '', 900);
+  beginState(continueJourney(state, Math.random, { pendingBonus: bonus }), { autoStart: true });
   scatterPieces(state);
   state.shake = Math.max(state.shake || 0, 0.9);
   paint();
-  await flashBrief(L.flashShove, L.flashNext(nextName), '', 1100);
+  await flashBrief(L.flashShove, L.flashNext(nextName), '', 1000);
   state.shake = 0;
   transitioning = false;
   refreshHud();
@@ -621,10 +661,45 @@ async function playLetOffTransition() {
   if (isLineChangeNext(state)) maybeAnnounceTransfer();
 }
 
-function onClearedStop() {
+async function afterMissedPlatform() {
+  if (transitioning) return;
+  transitioning = true;
+  hideOverlay();
+  const L = t();
+  const nextName = peekNextStationName(state, false);
+  await flashBrief(L.flashMissedPlatform, L.flashNext(nextName), 'miss', 1200);
+  beginState(continueJourney(state, Math.random, {
+    pendingBonus: 0,
+    scorePenalty: NEXT_TRAIN_PENALTY_SEC,
+  }), { autoStart: true });
+  transitioning = false;
+  refreshHud();
+  paint();
+  if (isLineChangeNext(state)) maybeAnnounceTransfer();
+}
+
+async function afterSkippedStop() {
+  if (transitioning) return;
+  transitioning = true;
+  hideOverlay();
+  const L = t();
+  const nextName = peekNextStationName(state, false);
+  await flashBrief(L.flashSkipped, L.flashNext(nextName), '', 1000);
+  beginState(continueJourney(state, Math.random, { pendingBonus: 0 }), { autoStart: true });
+  transitioning = false;
+  refreshHud();
+  paint();
+  if (isLineChangeNext(state)) maybeAnnounceTransfer();
+}
+
+function onClearedStop(res) {
+  if (state.scene === 'platform' || res?.boarded) {
+    afterBoarded();
+    return;
+  }
   const kind = clearKind(state);
   if (kind === 'letOff') {
-    playLetOffTransition();
+    enterPlatformScene();
     return;
   }
   // transfer or final — plaque
@@ -731,7 +806,7 @@ function onUp(e) {
     const res = movePiece(state, p.id, d);
     if (res.escaped) {
       doorOpen = 0.2;
-      onClearedStop();
+      onClearedStop(res);
     }
   }
   refreshHud();
@@ -747,9 +822,13 @@ function loop(ts) {
     if (ev.blackoutStarted || ev.shuffled || ev.doorsOpened) drag = null;
     if (ev.doorsOpened) {
       doorOpen = 0.15;
-      if (isLineChangeNext(state)) maybeAnnounceTransfer();
+      if (state.scene !== 'platform' && isLineChangeNext(state)) maybeAnnounceTransfer();
     }
-    if (!before && state.over && !state.won) showOverlay();
+    if (!before && state.over && !state.won) {
+      if (ev.skippedStop) afterSkippedStop();
+      else if (ev.missedPlatform) afterMissedPlatform();
+      else showOverlay();
+    }
     refreshHud();
   }
   if (layout && layout._exitSide !== state.exitSide) {

@@ -1,8 +1,9 @@
 /**
  * Kyiv metro car — Rush Hour on the real Kyiv Metro map.
- * Ticket: terminal → terminal. At every stop you must reach the doors to
- * briefly step out and let passengers off, then reboard and get shoved to
- * the rear again. Miss the door window and the train leaves / turns around.
+ * Ticket: terminal → terminal. Normal stop: exit to let passengers off, then
+ * fight through the platform to reboard (bonus 5–10s next ride). Miss a normal
+ * stop → train continues. Miss a transfer (or your terminal) → train turns around.
+ * Score = seconds played (lower better), excluding ride-bonus free time.
  */
 
 import {
@@ -26,6 +27,17 @@ export const EVENT_KINDS = /** @type {const} */ (['blackout', 'shake', 'brake', 
 /** Ride to the station, then a short door window to escape */
 export const RIDE_SEC = 30;
 export const DOORS_OPEN_SEC = 5;
+/** Platform boarding window after letting passengers off */
+export const PLATFORM_SEC = 8;
+/** Bonus seconds granted for the next ride after a successful reboard */
+export const BONUS_MIN_SEC = 5;
+export const BONUS_MAX_SEC = 10;
+/** Score penalty when you miss the platform and wait for the next train */
+export const NEXT_TRAIN_PENALTY_SEC = 20;
+
+export function rollReboardBonus(rng = Math.random) {
+  return BONUS_MIN_SEC + ((rng() * (BONUS_MAX_SEC - BONUS_MIN_SEC + 1)) | 0);
+}
 
 /** @typedef {'h'|'v'} Axis */
 /** @typedef {'left'|'right'|'top'|'bottom'} ExitSide */
@@ -268,13 +280,29 @@ export function createGame(levelIndex = 0, opts = {}) {
     index: 0,
     heading: 1,
     stopsDone: 0,
+    scoreSec: 0,
+    pendingBonus: 0,
   };
   return createGame(0, { journey, rng });
 }
 
+function journeyMeta(journey) {
+  return {
+    originId: journey.originId,
+    destId: journey.destId,
+    path: journey.path.slice(),
+    index: journey.index,
+    heading: journey.heading,
+    stopsDone: journey.stopsDone || 0,
+    scoreSec: journey.scoreSec || 0,
+    pendingBonus: journey.pendingBonus || 0,
+  };
+}
+
 function buildState(lvl, journey, { chaosForce = false } = {}) {
   const every = lvl.blackoutEvery || 0;
-  const ride = lvl.timeSec || RIDE_SEC;
+  const bonus = Math.max(0, journey.pendingBonus | 0);
+  const ride = (lvl.timeSec || RIDE_SEC) + bonus;
   const stationId = journey.path[Math.max(0, Math.min(journey.path.length - 1, journey.index))];
   const st = STATIONS.get(stationId);
   return {
@@ -284,9 +312,13 @@ function buildState(lvl, journey, { chaosForce = false } = {}) {
     exitIndex: lvl.exitIndex,
     /** @deprecated use exitIndex — kept for older draw calls */
     exitRow: lvl.exitSide === 'left' || lvl.exitSide === 'right' ? lvl.exitIndex : 0,
+    /** @type {'car'|'platform'} */
+    scene: 'car',
     /** @type {'ride'|'doors'} */
     phase: 'ride',
     rideLeft: ride,
+    /** Free ride time from prior reboard bonus — does not count toward score */
+    rideBonusLeft: bonus,
     doorsLeft: DOORS_OPEN_SEC,
     doorsOpen: false,
     timeLeft: ride,
@@ -298,6 +330,8 @@ function buildState(lvl, journey, { chaosForce = false } = {}) {
     won: false,
     stationCleared: false,
     tripComplete: false,
+    /** Bonus to apply after a successful platform reboard */
+    pendingReboardBonus: 0,
     selectedId: null,
     blackoutEvery: every,
     nextBlackoutIn: every > 0 ? every * (0.55 + Math.random() * 0.35) : 0,
@@ -311,39 +345,40 @@ function buildState(lvl, journey, { chaosForce = false } = {}) {
     joltDir: null,
     shake: 0,
     chaosMode: chaosForce,
-    journey: {
-      originId: journey.originId,
-      destId: journey.destId,
-      path: journey.path.slice(),
-      index: journey.index,
-      heading: journey.heading,
-      stopsDone: journey.stopsDone || 0,
-    },
+    journey: journeyMeta({ ...journey, pendingBonus: 0 }),
     stationId,
     stationLine: st ? st.line : 'm1',
   };
 }
 
-/** Advance along heading after a successful exit (not yet final). */
-export function continueJourney(state, rng = Math.random) {
+/**
+ * Advance along heading. `pendingBonus` becomes free seconds on the next ride.
+ */
+export function continueJourney(state, rng = Math.random, opts = {}) {
   const j = state.journey;
   if (!j) return createGame(0, { rng });
   let nextIndex = j.index + j.heading;
   if (nextIndex < 0 || nextIndex >= j.path.length) {
     nextIndex = Math.max(0, Math.min(j.path.length - 1, j.index));
   }
+  const pendingBonus = opts.pendingBonus != null
+    ? Math.max(0, opts.pendingBonus | 0)
+    : 0;
+  let scoreSec = j.scoreSec || 0;
+  if (opts.scorePenalty) scoreSec += Math.max(0, opts.scorePenalty);
   return createGame(0, {
     rng,
     journey: {
-      ...j,
+      ...journeyMeta(j),
       index: nextIndex,
       stopsDone: (j.stopsDone || 0) + 1,
-      path: j.path.slice(),
+      scoreSec,
+      pendingBonus,
     },
   });
 }
 
-/** Missed the stop — turn around; ride to the previous stop if any, else retry here. */
+/** Missed a transfer/terminal — turn around. */
 export function reverseJourney(state, rng = Math.random) {
   const j = state.journey;
   if (!j) return createGame(0, { rng });
@@ -354,13 +389,41 @@ export function reverseJourney(state, rng = Math.random) {
   return createGame(0, {
     rng,
     journey: {
-      ...j,
+      ...journeyMeta(j),
       heading,
       index,
-      path: j.path.slice(),
-      stopsDone: j.stopsDone || 0,
+      pendingBonus: 0,
     },
   });
+}
+
+/**
+ * After letting passengers off: crowded platform — reach the train doors to board.
+ */
+export function startPlatform(state, rng = Math.random) {
+  const j = state.journey;
+  const bonus = rollReboardBonus(rng);
+  const next = createGame(0, {
+    rng,
+    journey: journeyMeta({ ...j, pendingBonus: 0 }),
+  });
+  next.scene = 'platform';
+  next.phase = 'doors';
+  next.doorsOpen = true;
+  next.doorsLeft = PLATFORM_SEC;
+  next.timeLeft = PLATFORM_SEC;
+  next.timeMax = PLATFORM_SEC;
+  next.rideLeft = 0;
+  next.rideBonusLeft = 0;
+  next.pendingReboardBonus = bonus;
+  next.started = true;
+  next.over = false;
+  next.won = false;
+  next.stationCleared = false;
+  next.tripComplete = false;
+  next.moves = 0;
+  scatterPieces(next, rng);
+  return next;
 }
 
 export function journeyGoalId(state) {
@@ -409,6 +472,26 @@ export function clearKind(state) {
   if (atJourneyGoal(state)) return 'final';
   if (isLineChangeNext(state)) return 'transfer';
   return 'letOff';
+}
+
+/**
+ * What missing the door window means.
+ * Only transfer / own terminal force a reverse; normal stops just continue.
+ * @returns {'final'|'transfer'|'letOff'}
+ */
+export function missKind(state) {
+  return clearKind(state);
+}
+
+export function scoreSeconds(state) {
+  return Math.max(0, (state.journey && state.journey.scoreSec) || 0);
+}
+
+function addScore(state, dt) {
+  if (!state.journey) return;
+  const d = Math.max(0, dt);
+  if (!d) return;
+  state.journey.scoreSec = (state.journey.scoreSec || 0) + d;
 }
 
 /** Escape only while station doors are open (solvers pass doorsOpen: true). */
@@ -752,6 +835,10 @@ export function movePiece(state, id, delta) {
     state.over = true;
     state.won = true;
     state.stationCleared = true;
+    if (state.scene === 'platform') {
+      state.tripComplete = false;
+      return { ok: true, escaped: true, boarded: true, tripComplete: false };
+    }
     state.tripComplete = atJourneyGoal(state);
     return { ok: true, escaped: true, tripComplete: state.tripComplete };
   }
@@ -965,21 +1052,30 @@ function applyEventAction(state) {
 }
 
 /**
- * @returns {{ shuffled?: boolean, blackoutStarted?: boolean, eventKind?: EventKind, doorsOpened?: boolean, missedStop?: boolean }}
+ * @returns {{ shuffled?: boolean, blackoutStarted?: boolean, eventKind?: EventKind, doorsOpened?: boolean, missedStop?: boolean, skippedStop?: boolean, missedPlatform?: boolean }}
  */
 export function tick(state, dtSec) {
   if (!state.started || state.over) return {};
   const out = {};
+  const dt = Math.max(0, dtSec);
 
   // Decay screen shake
   if (state.shake > 0) {
-    state.shake = Math.max(0, state.shake - dtSec * 1.8);
+    state.shake = Math.max(0, state.shake - dt * 1.8);
   }
 
   if (state.phase === 'ride') {
-    state.rideLeft = Math.max(0, state.rideLeft - dtSec);
+    // Bonus free time first — does not count toward score
+    let bill = dt;
+    if (state.rideBonusLeft > 0) {
+      const free = Math.min(state.rideBonusLeft, bill);
+      state.rideBonusLeft -= free;
+      bill -= free;
+    }
+    if (bill > 0) addScore(state, bill);
+    state.rideLeft = Math.max(0, state.rideLeft - dt);
     state.timeLeft = state.rideLeft;
-    state.timeMax = RIDE_SEC;
+    state.timeMax = Math.max(state.timeMax || RIDE_SEC, state.rideLeft);
     if (state.rideLeft <= 0) {
       state.phase = 'doors';
       state.doorsOpen = true;
@@ -990,17 +1086,37 @@ export function tick(state, dtSec) {
       out.doorsOpened = true;
     }
   } else if (state.phase === 'doors') {
-    state.doorsLeft = Math.max(0, state.doorsLeft - dtSec);
+    addScore(state, dt);
+    state.doorsLeft = Math.max(0, state.doorsLeft - dt);
     state.timeLeft = state.doorsLeft;
-    state.timeMax = DOORS_OPEN_SEC;
+    state.timeMax = state.scene === 'platform' ? PLATFORM_SEC : DOORS_OPEN_SEC;
     if (state.doorsLeft <= 0) {
       state.timeLeft = 0;
       state.doorsOpen = false;
-      state.over = true;
-      state.won = false;
       state.blackout = 'off';
       state.shake = 0;
+      if (state.scene === 'platform') {
+        state.over = true;
+        state.won = false;
+        state.failKind = 'platform';
+        out.missedPlatform = true;
+        return out;
+      }
+      const kind = missKind(state);
+      if (kind === 'letOff') {
+        // Ordinary stop — train just continues
+        state.over = true;
+        state.won = false;
+        state.failKind = 'skip';
+        out.skippedStop = true;
+        return out;
+      }
+      // Transfer or own terminal — turn around
+      state.over = true;
+      state.won = false;
+      state.failKind = 'reverse';
       out.missedStop = true;
+      out.missKind = kind;
       return out;
     }
   }
