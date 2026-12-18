@@ -28,7 +28,7 @@ export const EVENT_KINDS = /** @type {const} */ (['blackout', 'shake', 'brake', 
 export const RIDE_SEC = 30;
 export const DOORS_OPEN_SEC = 5;
 /** Platform boarding window after letting passengers off */
-export const PLATFORM_SEC = 8;
+export const PLATFORM_SEC = 20;
 /** Bonus seconds granted for the next ride after a successful reboard */
 export const BONUS_MIN_SEC = 5;
 export const BONUS_MAX_SEC = 10;

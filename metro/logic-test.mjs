@@ -175,7 +175,7 @@ assert(EVENT_KINDS.includes('shake') && EVENT_KINDS.includes('brake'), 'event ki
   assert(g.failKind === 'reverse', 'terminal miss is reverse');
 }
 
-assert(PLATFORM_SEC === 8, 'platform window');
+assert(PLATFORM_SEC === 20, 'platform window');
 assert(BONUS_MIN_SEC === 5 && BONUS_MAX_SEC === 10, 'bonus range');
 {
   const b = rollReboardBonus(() => 0);
