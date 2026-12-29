@@ -83,9 +83,9 @@ function layout() {
   boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const padX = 18;
-  const houseY = 58;
-  const distY = cssH * 0.48;
-  const plantY = cssH - 62;
+  const houseY = 72;
+  const distY = cssH * 0.50;
+  const plantY = cssH - 58;
   const houses = [];
   const dists = [];
   const plants = [];
@@ -136,6 +136,24 @@ function eventPos(e) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 }
 
+function drawBadge(x, y, text, fill, ink) {
+  boardCtx.font = '800 12px system-ui,sans-serif';
+  const w = Math.max(22, boardCtx.measureText(text).width + 10);
+  const h = 16;
+  boardCtx.fillStyle = fill;
+  boardCtx.strokeStyle = '#0b1020';
+  boardCtx.lineWidth = 1.5;
+  boardCtx.beginPath();
+  boardCtx.roundRect(x - w / 2, y - h / 2, w, h, 5);
+  boardCtx.fill();
+  boardCtx.stroke();
+  boardCtx.fillStyle = ink;
+  boardCtx.textAlign = 'center';
+  boardCtx.textBaseline = 'middle';
+  boardCtx.fillText(text, x, y + 0.5);
+  boardCtx.textBaseline = 'alphabetic';
+}
+
 function drawHouse(p, light, hot) {
   const glow = Math.max(0, Math.min(1, light / 6));
   boardCtx.save();
@@ -161,10 +179,6 @@ function drawHouse(p, light, hot) {
       boardCtx.fillRect(-11 + c * 12, -12 + r * 12, 9, 8);
     }
   }
-  boardCtx.fillStyle = '#e2e8f0';
-  boardCtx.font = '800 11px system-ui,sans-serif';
-  boardCtx.textAlign = 'center';
-  boardCtx.fillText(fmtLight(light), 0, 30);
   boardCtx.restore();
 }
 
@@ -183,10 +197,6 @@ function drawDist(p, on, input, hot) {
   boardCtx.arc(-8, 0, 7, 0, Math.PI * 2);
   boardCtx.arc(8, 0, 7, 0, Math.PI * 2);
   boardCtx.stroke();
-  boardCtx.fillStyle = '#e2e8f0';
-  boardCtx.font = '800 11px system-ui,sans-serif';
-  boardCtx.textAlign = 'center';
-  boardCtx.fillText(on ? fmtLight(input) : '—', 0, 32);
   boardCtx.restore();
 }
 
@@ -242,19 +252,19 @@ function draw() {
     const d = game.plantTo[p];
     const live = game.plantOut[p] > 0 && game.distOn[d];
     const lit = hot.plants.has(p) || hot.dists.has(d);
-    const path = cablePath(metrics.plants[p].x, metrics.plants[p].y - 32, metrics.dists[d].x, metrics.dists[d].y + 20, 10 + p);
+    const path = cablePath(metrics.plants[p].x, metrics.plants[p].y - 32, metrics.dists[d].x, metrics.dists[d].y + 18, 10 + p);
     strokeCable(path, lit ? '#ffe566' : live ? '#d6a15a' : '#4b5568', lit ? 4 : 2.3);
   }
   for (let h = 0; h < HOUSES; h++) {
     const d = game.houseTo[h];
     const live = game.distOn[d] && c.houseLight[h] > 0;
     const lit = hot.houses.has(h) || hot.dists.has(d);
-    const path = cablePath(metrics.dists[d].x, metrics.dists[d].y - 20, metrics.houses[h].x, metrics.houses[h].y + 18, 40 + h);
+    const path = cablePath(metrics.dists[d].x, metrics.dists[d].y - 18, metrics.houses[h].x, metrics.houses[h].y + 16, 40 + h);
     strokeCable(path, lit ? '#ffe566' : live ? '#d6a15a' : '#4b5568', lit ? 4 : 2.3);
   }
   if (drag) {
     const from = drag.kind === 'plant' ? metrics.plants[drag.index] : metrics.houses[drag.index];
-    const y1 = drag.kind === 'plant' ? from.y - 32 : from.y + 18;
+    const y1 = drag.kind === 'plant' ? from.y - 32 : from.y + 16;
     strokeCable({
       x1: from.x, y1, c1x: from.x, c1y: (y1 + drag.y) / 2, c2x: drag.x, c2y: (y1 + drag.y) / 2, x2: drag.x, y2: drag.y,
     }, '#ffe566', 4.2);
@@ -263,6 +273,15 @@ function draw() {
   metrics.houses.forEach((p, i) => drawHouse(p, c.houseLight[i], hot.houses.has(i)));
   metrics.dists.forEach((p, i) => drawDist(p, game.distOn[i], c.distIn[i], hot.dists.has(i) || (drag && drag.over === i)));
   metrics.plants.forEach((p, i) => drawPlant(p, game.plantOut[i], hot.plants.has(i)));
+
+  metrics.houses.forEach((p, i) => {
+    const light = c.houseLight[i];
+    drawBadge(p.x, p.y - 42, fmtLight(light), light > 0.05 ? '#ffe566' : '#334155', light > 0.05 ? '#121821' : '#e2e8f0');
+  });
+  metrics.dists.forEach((p, i) => {
+    const on = game.distOn[i];
+    drawBadge(p.x, p.y, on ? fmtLight(c.distIn[i]) : '—', on ? '#121821' : '#0b1020', '#f8fafc');
+  });
 }
 
 function updateHud() {
@@ -384,7 +403,10 @@ function onPointerDown(e) {
   e.preventDefault();
   boardCv.setPointerCapture(e.pointerId);
   const pos = eventPos(e);
-  const hi = nodeHit(metrics.houses, pos.x, pos.y, 26);
+  let hi = nodeHit(metrics.houses, pos.x, pos.y, 26);
+  if (hi < 0) {
+    hi = metrics.houses.findIndex((h) => Math.abs(pos.x - h.x) <= 16 && pos.y >= h.y - 52 && pos.y <= h.y - 32);
+  }
   const pi = nodeHit(metrics.plants, pos.x, pos.y, 28);
   const di = nodeHit(metrics.dists, pos.x, pos.y, 30);
   if (hi >= 0) {
