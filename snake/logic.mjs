@@ -27,7 +27,6 @@ export const TICK_STEP_MS = 12;
 export const TICK_EVERY = 3;
 export const EFFECT_MS = 10000;
 export const PICKUP_KINDS = ['life', 'fast', 'slow'];
-export const RESPAWN_INVULN_STEPS = 8;
 
 export function hourLabel(row) {
   const a0 = String(row).padStart(2, '0');
@@ -132,7 +131,7 @@ export function createGame(rng) {
     lives: START_LIVES,
     effect: null,
     effectLeftMs: 0,
-    invulnSteps: 0,
+    stalled: false,
     alive: true,
     won: false,
     steps: 0,
@@ -152,28 +151,28 @@ export function queueTurn(state, next) {
   return true;
 }
 
-function overlapsSnake(state, cell) {
-  if (!cell) return false;
-  return state.snake.some((p) => p.r === cell.r && p.c === cell.c);
+function nextCell(state, dirName) {
+  const d = DIR[dirName || state.dir];
+  const head = state.snake[0];
+  return { r: head.r + d.r, c: head.c + d.c };
 }
 
-function respawn(state, rng) {
-  state.snake = startSnake();
-  state.dir = 'right';
-  state.queue = [];
-  state.alive = true;
-  state.invulnSteps = RESPAWN_INVULN_STEPS;
-  if (overlapsSnake(state, state.food)) spawnFood(state, rng);
-  if (overlapsSnake(state, state.pickup)) state.pickup = null;
+function moveBlocked(state, dirName) {
+  const next = nextCell(state, dirName);
+  if (!inBounds(next.r, next.c)) return true;
+  const eating = !!(state.food && state.food.r === next.r && state.food.c === next.c);
+  return occupied(state.snake, !eating).has(cellKey(next.r, next.c));
 }
 
-function hurt(state, rng) {
+function hurt(state) {
   state.lives = Math.max(0, (state.lives | 0) - 1);
   if (state.lives <= 0) {
     state.alive = false;
+    state.stalled = false;
     return state;
   }
-  respawn(state, rng);
+  state.queue = [];
+  state.stalled = true;
   return state;
 }
 
@@ -192,27 +191,23 @@ export function step(state, rng) {
   if (!state || !state.alive || state.won) return state;
   if (state.queue.length) state.dir = state.queue.shift();
 
-  const d = DIR[state.dir];
-  const head = state.snake[0];
-  const nr = head.r + d.r;
-  const nc = head.c + d.c;
-  const invuln = (state.invulnSteps | 0) > 0;
-
-  if (!inBounds(nr, nc)) {
-    if (invuln) {
-      state.invulnSteps -= 1;
+  if (state.stalled) {
+    if (moveBlocked(state, state.dir)) {
       state.steps += 1;
       return state;
     }
-    return hurt(state, rng);
+    state.stalled = false;
+  }
+
+  const next = nextCell(state, state.dir);
+  const nr = next.r;
+  const nc = next.c;
+
+  if (!inBounds(nr, nc) || moveBlocked(state, state.dir)) {
+    return hurt(state);
   }
 
   const eating = !!(state.food && state.food.r === nr && state.food.c === nc);
-  const body = occupied(state.snake, !eating);
-  if (body.has(cellKey(nr, nc)) && !invuln) {
-    return hurt(state, rng);
-  }
-
   state.snake.unshift({ r: nr, c: nc });
   if (eating) {
     state.score += 1;
@@ -228,7 +223,6 @@ export function step(state, rng) {
     state.pickupAgeMs = 0;
   }
 
-  if (state.invulnSteps > 0) state.invulnSteps -= 1;
   state.steps += 1;
   return state;
 }
@@ -245,7 +239,7 @@ export function cloneState(state) {
     lives: state.lives,
     effect: state.effect || null,
     effectLeftMs: state.effectLeftMs | 0,
-    invulnSteps: state.invulnSteps | 0,
+    stalled: !!state.stalled,
     alive: state.alive,
     won: state.won,
     steps: state.steps,

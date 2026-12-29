@@ -69,18 +69,38 @@ assert.equal(tickMs(999), TICK_MIN_MS);
 
 {
   const g = createGame(() => 0);
-  g.snake = [{ r: 0, c: 0 }];
+  g.snake = [
+    { r: 0, c: 4 },
+    { r: 0, c: 3 },
+    { r: 0, c: 2 },
+    { r: 0, c: 1 },
+    { r: 1, c: 1 },
+  ];
   g.dir = 'up';
   g.food = { r: 5, c: 5 };
+  g.score = 4;
   g.lives = 2;
+  const before = g.snake.map((p) => ({ r: p.r, c: p.c }));
   step(g);
   assert.equal(g.alive, true, 'wall costs a life');
   assert.equal(g.lives, 1);
-  assert.equal(g.snake.length, START_LEN);
+  assert.equal(g.stalled, true);
+  assert.equal(g.snake.length, before.length, 'tail stays');
+  assert.deepEqual(g.snake, before, 'snake stays where it hit the wall');
+  assert.equal(g.score, 4);
+  step(g);
+  assert.equal(g.lives, 1, 'waiting at the wall does not cost another life');
+  assert.deepEqual(g.snake, before);
+  assert.equal(queueTurn(g, 'right'), true);
+  step(g);
+  assert.equal(g.stalled, false);
+  assert.equal(g.alive, true);
+  assert.equal(g.snake.length, before.length);
+  assert.deepEqual(g.snake[0], { r: 0, c: 5 });
   g.lives = 1;
   g.snake = [{ r: 0, c: 0 }];
   g.dir = 'up';
-  g.invulnSteps = 0;
+  g.stalled = false;
   step(g);
   assert.equal(g.alive, false, 'last life ends the run');
   assert.equal(g.lives, 0);
@@ -101,9 +121,17 @@ assert.equal(tickMs(999), TICK_MIN_MS);
   g.dir = 'right';
   g.food = { r: 10, c: 10 };
   g.dir = 'down';
-  g.lives = 1;
+  g.lives = 2;
+  const selfBefore = g.snake.map((p) => ({ r: p.r, c: p.c }));
   step(g);
-  assert.equal(g.alive, false, 'self collision is death');
+  assert.equal(g.alive, true, 'self collision costs a life');
+  assert.equal(g.lives, 1);
+  assert.equal(g.stalled, true);
+  assert.deepEqual(g.snake, selfBefore, 'self hit keeps the tail in place');
+  g.lives = 1;
+  g.stalled = false;
+  step(g);
+  assert.equal(g.alive, false, 'self collision on the last life ends the run');
 }
 
 {

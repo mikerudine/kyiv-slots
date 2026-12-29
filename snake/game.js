@@ -42,7 +42,7 @@ const T = {
     legendQueues: 'колонки = черги 1.1–5.2',
     legendHours: 'рядки = години 00–24',
     corner: 'Час/Гр.',
-    hint: 'Свайп або стрілки / WASD. Збирай жовті години зі світлом. Сірі з блискавкою — темрява, по них можна повзати. Швидкість росте кожні 3 клітинки хвоста. На старті 3 життя. D дає життя, ON прискорює, OFF сповільнює. Остання втрата життя — кінець. P — пауза.',
+    hint: 'Свайп або стрілки / WASD. Збирай жовті години зі світлом. Сірі з блискавкою — темрява, по них можна повзати. Швидкість росте кожні 3 клітинки хвоста. На старті 3 життя. Удар об стіну чи себе забирає життя, але змійка лишається на місці з тим самим хвостом — поверни, щоб їхати далі. D дає життя, ON прискорює, OFF сповільнює. Остання втрата життя — кінець. P — пауза.',
     start: 'Змійка світла',
     startB: 'Класична змійка на графіку черг: рядки — години, колонки — черги. Поле заповнене блоками без світла. Збирай блоки, де світло увімкнене. На старті 3 життя.',
     go: 'Грати',
@@ -71,7 +71,7 @@ const T = {
     legendQueues: 'columns = queues 1.1–5.2',
     legendHours: 'rows = hours 00–24',
     corner: 'Time/Q.',
-    hint: 'Swipe or arrows / WASD. Collect yellow hours with power on. Grey bolted cells are dark — you can crawl over them. Speed rises every 3 tail cells. You start with 3 lives. D gives a life, ON speeds up, OFF slows down. The last lost life ends the run. P pauses.',
+    hint: 'Swipe or arrows / WASD. Collect yellow hours with power on. Grey bolted cells are dark — you can crawl over them. Speed rises every 3 tail cells. You start with 3 lives. Hitting a wall or yourself costs a life, but the snake stays put and keeps its tail — turn to continue. D gives a life, ON speeds up, OFF slows down. The last lost life ends the run. P pauses.',
     start: 'Light snake',
     startB: 'Classic snake on the queue timetable: rows are hours, columns are queues. The board is filled with power-off blocks. Collect the blocks where the lights are on. You start with 3 lives.',
     go: 'Play',
@@ -315,9 +315,12 @@ function draw() {
       else paintOff(c, r);
     }
   }
-  for (let i = game.snake.length - 1; i >= 0; i--) {
-    const p = game.snake[i];
-    paintSnake(p.c, p.r, i === 0);
+  const hideCrash = game.stalled && (Math.floor(performance.now() / 140) % 2 === 0);
+  if (!hideCrash) {
+    for (let i = game.snake.length - 1; i >= 0; i--) {
+      const p = game.snake[i];
+      paintSnake(p.c, p.r, i === 0);
+    }
   }
 }
 
@@ -612,6 +615,7 @@ window.__snake = {
     running, paused, over, won, best,
     tickMs: currentTickMs(game),
     lives: game.lives,
+    stalled: !!game.stalled,
     pickup: game.pickup,
     effect: game.effect,
     game: cloneState(game),
