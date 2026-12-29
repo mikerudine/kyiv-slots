@@ -2,11 +2,12 @@
 import {
   PLANT_FULL, createGame, nextLevel, compute, isBalanced,
   setPlantDist, setHouseDist, startAlarm, cloneState, rngFor,
-  cableLimit, cableCount,
+  powerLimit, canSolve,
 } from './logic.mjs';
 
 const LANG_KEY = 'dispatch-lang';
 const ALERT_MS = 2000;
+const TITLE_MS = 1600;
 const T = {
   ua: {
     title: 'Диспетчерська',
@@ -18,7 +19,7 @@ const T = {
     began: 'Почали',
     next: 'Далі',
     start: 'Диспетчерська',
-    startB: 'Район щоночі інший: 2–4 станції, 2–4 розподільники, 4–6 будинків. Приватний дім бере 2, пʼятиповерхівка 4, висотка 6. Розподільник ділить потужність за цією нормою, а на будинку видно частку норми у відсотках. Частки мають зійтися в межах 10%. Тягни кабель на інший розподільник. На один розподільник не можна зібрати всі дроти, поки живий ще хоч один. Тисни «Почали» — буде тривога, і розклад зміниться.',
+    startB: 'Район щоночі інший: 2–4 станції, 2–4 розподільники, 4–6 будинків. Приватний дім бере 2, пʼятиповерхівка 4, висотка 6. Розподільник ділить потужність за цією нормою, а на будинку видно частку норми у відсотках. Частки мають зійтися в межах 10%. На розподільнику видно навантаження і межу. Поки живий ще один розподільник, один ящик не може взяти всю потужність і не може заживити всі будинки. Тисни «Почали» — буде тривога, і розклад зміниться.',
     go: 'Грати',
     won: 'Ніч пережита',
     wonB: (n) => `Район знову зі світлом. Пережитих ночей: ${n}.`,
@@ -26,7 +27,9 @@ const T = {
     hintCalm: 'Роздивись клубок. Тап по вузлу підсвічує його лінії. Потім тисни «Почали».',
     hintAlert: 'Повітряна тривога.',
     hintRepair: 'Перекидай кабелі, поки частки норми не зійдуться в межах 10% і жоден дім не буде темним.',
-    hintFull: 'Розподільник уже тримає всі дроти, які може. Поки живий інший, сюди більше не можна.',
+    hintFull: 'Перевантаження: розподільник не бере більше потужності, поки живий інший.',
+    hintHouses: 'Цей розподільник уже живить стільки будинків, скільки може. Поки живий інший, усі будинки на один ящик не повісити.',
+    hintOver: 'Розподільник перевантажений. Розділи станції або будинки.',
     hintReady: 'Частки норми зійшлися. Тисни «Далі».',
     hintWin: 'Ніч пережита.',
   },
@@ -40,7 +43,7 @@ const T = {
     began: 'Started',
     next: 'Next',
     start: 'Dispatch desk',
-    startB: 'Each night is a different district: 2–4 plants, 2–4 distributors, 4–6 buildings. A private house needs 2, a five-story block 4, a tower 6. A distributor splits power by that norm, and each building shows its share of the norm as a percent. The shares must meet within 10%. Drag a cable onto another distributor. One distributor cannot take every cable while another is still live. Press Started: the alert hits, and the layout changes.',
+    startB: 'Each night is a different district: 2–4 plants, 2–4 distributors, 4–6 buildings. A private house needs 2, a five-story block 4, a tower 6. A distributor splits power by that norm, and each building shows its share of the norm as a percent. The shares must meet within 10%. Each distributor shows its load and its limit. While another distributor is live, one box cannot take all the power and cannot feed every house. Press Started: the alert hits, and the layout changes.',
     go: 'Play',
     won: 'Night survived',
     wonB: (n) => `The district has light again. Nights survived: ${n}.`,
@@ -48,7 +51,9 @@ const T = {
     hintCalm: 'Read the tangle. Tap a node to light its lines. Then press Started.',
     hintAlert: 'Air-raid alert.',
     hintRepair: 'Retarget cables until the norm shares meet within 10% and no house is dark.',
-    hintFull: 'That distributor already holds every cable it can. While another is live, it cannot take more.',
+    hintFull: 'Overload: that distributor cannot take more power while another is live.',
+    hintHouses: 'That distributor already feeds every house it can. While another is live, all houses cannot hang on one box.',
+    hintOver: 'A distributor is overloaded. Split the plants or the houses.',
     hintReady: 'The norm shares meet. Press Next.',
     hintWin: 'Night survived.',
   },
@@ -73,7 +78,8 @@ let drag = null;
 let focus = null;
 let nights = 0;
 let alertTimer = 0;
-let fullHint = false;
+let titleTimer = 0;
+let fullHint = '';
 
 const airAlert = (window.KyivSfx && KyivSfx.load)
   ? KyivSfx.load('../coloring/audio/air-alert.mp3', { volume: 0.55 })
@@ -260,12 +266,12 @@ function drawCross(x, y, s) {
   boardCtx.stroke();
 }
 
-function drawDist(p, on, full, hot) {
+function drawDist(p, on, over, hot) {
   boardCtx.save();
   boardCtx.translate(p.x, p.y);
-  boardCtx.fillStyle = !on ? '#7f1d1d' : full ? '#9a3412' : (hot ? '#64748b' : '#475569');
-  boardCtx.strokeStyle = !on ? '#fecaca' : '#0b1020';
-  boardCtx.lineWidth = !on ? 3 : 2;
+  boardCtx.fillStyle = !on || over ? '#7f1d1d' : (hot ? '#64748b' : '#475569');
+  boardCtx.strokeStyle = !on || over ? '#fecaca' : '#0b1020';
+  boardCtx.lineWidth = !on || over ? 3 : 2;
   boardCtx.beginPath();
   boardCtx.roundRect(-26, -20, 52, 40, 6);
   boardCtx.fill();
@@ -339,7 +345,7 @@ function draw() {
   if (!metrics || metrics.houses.length !== houseN() || metrics.dists.length !== distN() || metrics.plants.length !== plantN()) layout();
   const c = compute(game);
   const hot = related();
-  const cap = cableLimit(game);
+  const cap = powerLimit(game);
   boardCtx.clearRect(0, 0, metrics.cssW, metrics.cssH);
   boardCtx.fillStyle = '#0d1420';
   boardCtx.fillRect(0, 0, metrics.cssW, metrics.cssH);
@@ -368,8 +374,7 @@ function draw() {
 
   metrics.houses.forEach((p, i) => drawHouse(p, c.houseShare[i], hot.houses.has(i)));
   metrics.dists.forEach((p, i) => {
-    const full = game.distOn[i] && cableCount(game, i) >= cap;
-    drawDist(p, game.distOn[i], full, hot.dists.has(i) || (drag && drag.over === i));
+    drawDist(p, game.distOn[i], c.distOver[i], hot.dists.has(i) || (drag && drag.over === i));
   });
   metrics.plants.forEach((p, i) => drawPlant(p, game.plantOut[i], hot.plants.has(i)));
 
@@ -379,9 +384,9 @@ function draw() {
   });
   metrics.dists.forEach((p, i) => {
     const on = game.distOn[i];
-    const load = cableCount(game, i);
-    drawBadge(p.x, p.y - 1, on ? fmtLight(c.distIn[i]) : 'X', on ? '#121821' : '#450a0a', on ? '#f8fafc' : '#fecaca');
-    drawBadge(p.x, p.y + 28, on ? `${load}/${cap}` : '0', on && load >= cap ? '#9a3412' : '#1a2230', '#f8fafc');
+    const over = c.distOver[i];
+    drawBadge(p.x, p.y - 1, on ? fmtLight(c.distIn[i]) : 'X', on ? (over ? '#450a0a' : '#121821') : '#450a0a', on && !over ? '#f8fafc' : '#fecaca');
+    drawBadge(p.x, p.y + 28, on ? `${fmtLight(c.distIn[i])}/${fmtLight(cap)}` : '0', over ? '#7f1d1d' : (on && c.distIn[i] >= cap ? '#9a3412' : '#1a2230'), '#f8fafc');
   });
 }
 
@@ -407,9 +412,11 @@ function updateHud() {
   $('nextBtn').disabled = !(running && game.phase === 'repair' && balanced);
   if (!running) $('hint').textContent = LL.hintCalm;
   else if (game.phase === 'alert') $('hint').textContent = LL.hintAlert;
+  else if (fullHint === 'power') $('hint').textContent = LL.hintFull;
+  else if (fullHint === 'house') $('hint').textContent = LL.hintHouses;
+  else if (c.distOver.some(Boolean)) $('hint').textContent = LL.hintOver;
   else if (game.phase === 'calm') $('hint').textContent = LL.hintCalm;
   else if (game.phase === 'won') $('hint').textContent = LL.hintWin;
-  else if (fullHint) $('hint').textContent = LL.hintFull;
   else if (balanced) $('hint').textContent = LL.hintReady;
   else $('hint').textContent = LL.hintRepair;
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
@@ -418,21 +425,23 @@ function updateHud() {
 function showOverlay() {
   const LL = L();
   $('overlay').classList.remove('hidden');
+  $('overlay').classList.toggle('title-only', overlayMode === 'level');
   if (overlayMode === 'start') {
     $('oTitle').textContent = LL.start;
     $('oBody').textContent = LL.startB;
     $('oBtn').textContent = LL.go;
   } else {
-    $('oTitle').textContent = LL.won;
-    $('oBody').textContent = LL.wonB(nights);
-    $('oBtn').textContent = LL.nextDistrict;
+    $('oTitle').textContent = LL.nextDistrict;
+    $('oBody').textContent = '';
+    $('oBtn').textContent = '';
   }
   if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
-  if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(true);
+  if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(overlayMode === 'start');
 }
 
 function hideOverlay() {
   $('overlay').classList.add('hidden');
+  $('overlay').classList.remove('title-only');
   if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
   if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(false);
 }
@@ -453,11 +462,13 @@ function showBlackout(on) {
 function resetGame() {
   if (window.KyivResultHold) KyivResultHold.hide();
   clearTimeout(alertTimer);
+  clearTimeout(titleTimer);
+  pendingHit = null;
   nights = 0;
   game = createGame();
   drag = null;
   focus = null;
-  fullHint = false;
+  fullHint = '';
   running = true;
   showBlackout(false);
   hideOverlay();
@@ -466,11 +477,25 @@ function resetGame() {
   draw();
 }
 
+let pendingHit = null;
+
 function finishAlert() {
   if (game.phase !== 'alert') return;
   clearTimeout(alertTimer);
   alertTimer = 0;
-  startAlarm(game);
+  if (pendingHit) {
+    game.plantOut = pendingHit.plantOut.slice();
+    game.distOn = pendingHit.distOn.slice();
+    game.phase = 'repair';
+    pendingHit = null;
+  } else {
+    startAlarm(game);
+  }
+  if (game.phase === 'repair' && !canSolve(game)) {
+    game.plantOut = game.plantOut.map(() => PLANT_FULL);
+    game.distOn = game.distOn.map(() => true);
+    game.phase = 'calm';
+  }
   showBlackout(false);
   updateHud();
   draw();
@@ -478,6 +503,18 @@ function finishAlert() {
 
 function beginAlarm() {
   if (!running || game.phase !== 'calm') return;
+  let preview = null;
+  for (let attempt = 0; attempt < 6 && !preview; attempt++) {
+    const trial = cloneState(game);
+    trial.phase = 'alert';
+    if (startAlarm(trial) && canSolve(trial)) preview = trial;
+    else {
+      game = createGame(undefined, game.level);
+      layout();
+    }
+  }
+  if (!preview) return;
+  pendingHit = { plantOut: preview.plantOut.slice(), distOn: preview.distOn.slice() };
   game.phase = 'alert';
   drag = null;
   focus = null;
@@ -498,13 +535,18 @@ function goNext() {
   updateHud();
   draw();
   showOverlay();
+  clearTimeout(titleTimer);
+  titleTimer = setTimeout(startNextDistrict, TITLE_MS);
 }
 
 function startNextDistrict() {
+  if (overlayMode !== 'level') return;
+  clearTimeout(titleTimer);
+  titleTimer = 0;
   game = nextLevel(game);
   drag = null;
   focus = null;
-  fullHint = false;
+  fullHint = '';
   overlayMode = 'play';
   running = true;
   hideOverlay();
@@ -551,10 +593,10 @@ function onPointerUp(e) {
   if (!drag) return;
   const pos = eventPos(e);
   const di = nodeHit(metrics.dists, pos.x, pos.y, 36);
-  fullHint = false;
+  fullHint = '';
   if (di >= 0) {
     const ok = drag.kind === 'house' ? setHouseDist(game, drag.index, di) : setPlantDist(game, drag.index, di);
-    if (!ok && game.distOn[di]) fullHint = true;
+    if (!ok && game.distOn[di]) fullHint = drag.kind === 'house' ? 'house' : 'power';
   }
   drag = null;
   updateHud();
@@ -573,11 +615,11 @@ $('lang').onclick = () => {
   applyLang();
 };
 $('oBtn').onclick = () => {
-  if (overlayMode === 'level') startNextDistrict();
-  else {
-    overlayMode = 'play';
-    resetGame();
-  }
+  overlayMode = 'play';
+  resetGame();
+};
+$('overlay').onclick = (e) => {
+  if (overlayMode === 'level' && e.target.id === 'overlay') startNextDistrict();
 };
 $('alarmBtn').onclick = beginAlarm;
 $('nextBtn').onclick = goNext;

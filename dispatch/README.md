@@ -7,7 +7,7 @@ Night dispatcher puzzle for *One Day in Kyiv*.
 - A distributor splits its power in proportion to those norms. Each building shows the share of its norm as a percent.
 - Cables are tangled on purpose. Tap a node to light its lines.
 - Drag a house or plant onto another live distributor.
-- While two distributors are live, none of them may take every cable.
+- Each distributor shows incoming power against its limit. While two distributors are live, one box cannot take all the power and cannot feed every house. A rejected cable is an overload.
 - Press «Почали». The screen goes dark for two seconds with «Тривога», then a plant or distributor fails.
 - Goal: every house lit, and the percent shares meet within 10 points. Houses are never hit.
 - After the night, the next district starts. Later nights do not add extra rules.

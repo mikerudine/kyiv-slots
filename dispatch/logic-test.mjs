@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {
   PLANT_FULL, PLANT_HALF, SHARE_OK, HOUSE_KINDS, HOUSE_NORM,
   createGame, nextLevel, compute, isBalanced, setPlantDist, setHouseDist,
-  startAlarm, findSolution, cloneState, cableLimit, cableCount, liveDists, withinLimit,
+  startAlarm, findSolution, canSolve, cloneState, powerLimit, houseLimit, liveDists, withinLimit,
+  distPower, distHouseCount,
 } from './logic.mjs';
 
 for (let seed = 1; seed <= 24; seed++) {
@@ -23,16 +24,16 @@ for (let seed = 1; seed <= 24; seed++) {
   assert.ok(compute(g).spread <= SHARE_OK);
   assert.ok(compute(g).houseShare.every((v) => v > 0));
 
-  const cap = cableLimit(g);
   const live = liveDists(g);
   assert.ok(live.length >= 2);
-  assert.ok(cap < g.plantTo.length + g.houseTo.length, 'one distributor cannot take every cable');
+  assert.ok(powerLimit(g) < g.plantOut.reduce((a, b) => a + b, 0), 'one distributor cannot take every live plant');
+  assert.ok(houseLimit(g) < g.houseTo.length, 'one distributor cannot feed every house');
 
-  const victim = g.plantTo[0];
-  const otherPlant = g.plantTo.findIndex((d, i) => i > 0 && d !== victim);
-  if (cableCount(g, victim) >= cap && otherPlant >= 0) {
-    assert.equal(setPlantDist(g, otherPlant, victim), false, 'full distributor rejects another cable');
-  }
+  const funnel = cloneState(g);
+  funnel.plantTo = funnel.plantTo.map(() => 0);
+  funnel.houseTo = funnel.houseTo.map(() => 0);
+  assert.equal(withinLimit(funnel), false, 'funnel ' + seed + ' overloads one distributor');
+  assert.equal(isBalanced(funnel), false);
 
   assert.equal(startAlarm(g), true, 'alarm ' + seed);
   assert.equal(g.phase, 'repair');
@@ -40,6 +41,7 @@ for (let seed = 1; seed <= 24; seed++) {
   assert.ok(g.plantOut.some((v) => v < PLANT_FULL) || g.distOn.some((on) => !on));
   const sol = findSolution(g);
   assert.ok(sol, 'alarm ' + seed + ' solvable');
+  assert.equal(canSolve(g), true, 'alarm ' + seed + ' reachable');
   g.plantTo = sol.plantTo.slice();
   g.houseTo = sol.houseTo.slice();
   assert.equal(isBalanced(g), true);
@@ -54,6 +56,29 @@ for (let seed = 1; seed <= 24; seed++) {
 
 {
   const g = createGame(3, 1);
+  const target = 0;
+  while (distPower(g, target) + PLANT_FULL <= powerLimit(g)) {
+    const mover = g.plantTo.findIndex((d, i) => d !== target && g.plantOut[i] > 0);
+    if (mover < 0) break;
+    assert.equal(setPlantDist(g, mover, target), true);
+  }
+  const extra = g.plantTo.findIndex((d, i) => d !== target && g.plantOut[i] > 0);
+  if (extra >= 0) {
+    assert.equal(setPlantDist(g, extra, target), false, 'power overload is rejected');
+    assert.ok(distPower(g, target) <= powerLimit(g));
+  }
+
+  while (distHouseCount(g, target) < houseLimit(g)) {
+    const mover = g.houseTo.findIndex((d) => d !== target);
+    if (mover < 0) break;
+    assert.equal(setHouseDist(g, mover, target), true);
+  }
+  const extraHouse = g.houseTo.findIndex((d) => d !== target);
+  if (extraHouse >= 0) assert.equal(setHouseDist(g, extraHouse, target), false, 'feeding every house from one distributor is rejected');
+}
+
+{
+  const g = createGame(3, 1);
   const copy = cloneState(g);
   copy.plantTo[0] = copy.plantTo[0] === 0 ? 1 : 0;
   assert.notEqual(copy.plantTo[0], g.plantTo[0]);
@@ -61,14 +86,6 @@ for (let seed = 1; seed <= 24; seed++) {
   assert.equal(nxt.level, 2);
   assert.equal(nxt.phase, 'calm');
   assert.equal(isBalanced(nxt), true);
-}
-
-{
-  const g = createGame(11, 4);
-  assert.equal(g.level, 4);
-  startAlarm(g);
-  const before = cableLimit(g);
-  assert.ok(before >= 1);
 }
 
 {

@@ -3,7 +3,8 @@
  * Pure logic, no DOM.
  *
  * Plants 2–4, distributors 2–4, houses 4–6. The player retargets cables.
- * While two or more distributors are live, none of them may take every cable.
+ * While two or more distributors are live, none of them may take every live
+ * plant or every house, and incoming power above the distributor limit is an overload.
  * Houses are never damaged.
  */
 
@@ -62,17 +63,48 @@ export function cableCount(state, dist) {
   return n;
 }
 
-export function cableLimit(state) {
+export function powerLimit(state) {
   const live = liveDists(state).length;
-  const total = state.plantTo.length + state.houseTo.length;
-  if (live <= 1) return total;
-  return total - 1;
+  const liveOuts = state.plantOut.filter((v) => v > 0);
+  const total = state.plantOut.reduce((a, b) => a + b, 0);
+  if (live <= 1 || liveOuts.length <= 1) return Math.max(total, PLANT_FULL);
+  const maxPlant = Math.max(...liveOuts);
+  const minPlant = Math.min(...liveOuts);
+  const slots = Math.ceil(liveOuts.length / live);
+  const fair = Math.ceil(total / live);
+  const splitCap = total - minPlant;
+  return Math.min(splitCap, Math.max(maxPlant * slots, fair + PLANT_HALF, maxPlant));
+}
+
+export function houseLimit(state) {
+  const live = liveDists(state).length;
+  const houses = state.houseTo.length;
+  if (live <= 1) return houses;
+  return Math.max(1, houses - 1);
+}
+
+export function distPower(state, dist) {
+  let sum = 0;
+  for (let p = 0; p < state.plantTo.length; p++) {
+    if (state.plantTo[p] === dist) sum += state.plantOut[p];
+  }
+  return sum;
+}
+
+export function distHouseCount(state, dist) {
+  let n = 0;
+  for (let h = 0; h < state.houseTo.length; h++) if (state.houseTo[h] === dist) n += 1;
+  return n;
+}
+
+export function isOverloaded(state, dist) {
+  if (!state.distOn[dist]) return false;
+  return distPower(state, dist) > powerLimit(state) || distHouseCount(state, dist) > houseLimit(state);
 }
 
 export function withinLimit(state) {
-  const cap = cableLimit(state);
   for (const d of liveDists(state)) {
-    if (cableCount(state, d) > cap) return false;
+    if (isOverloaded(state, d)) return false;
   }
   return true;
 }
@@ -117,18 +149,21 @@ export function compute(state) {
   const shown = houseShare.map((v) => Math.round(v));
   const min = Math.min(...shown);
   const max = Math.max(...shown);
+  const distOver = state.distOn.map((on, d) => on && (distIn[d] > powerLimit(state) || distHouses[d] > houseLimit(state)));
   return {
     distIn,
     distHouses,
     distDemand,
     distCables,
+    distOver,
     houseLight,
     houseShare: shown,
     min,
     max,
     spread: max - min,
     plantTotal: state.plantOut.reduce((a, b) => a + b, 0),
-    cableLimit: cableLimit(state),
+    powerLimit: powerLimit(state),
+    houseLimit: houseLimit(state),
   };
 }
 
@@ -140,22 +175,24 @@ export function isBalanced(state) {
   return c.spread <= SHARE_OK;
 }
 
-function canAccept(state, dist, fromDist) {
-  if (dist < 0 || dist >= state.distOn.length || !state.distOn[dist]) return false;
-  if (fromDist === dist) return true;
-  return cableCount(state, dist) < cableLimit(state);
+function liveDist(state, dist) {
+  return dist >= 0 && dist < state.distOn.length && state.distOn[dist];
 }
 
 export function setPlantDist(state, plant, dist) {
   if (plant < 0 || plant >= state.plantTo.length) return false;
-  if (!canAccept(state, dist, state.plantTo[plant])) return false;
+  if (!liveDist(state, dist)) return false;
+  if (state.plantTo[plant] === dist) return true;
+  if (distPower(state, dist) + state.plantOut[plant] > powerLimit(state)) return false;
   state.plantTo[plant] = dist;
   return true;
 }
 
 export function setHouseDist(state, house, dist) {
   if (house < 0 || house >= state.houseTo.length) return false;
-  if (!canAccept(state, dist, state.houseTo[house])) return false;
+  if (!liveDist(state, dist)) return false;
+  if (state.houseTo[house] === dist) return true;
+  if (distHouseCount(state, dist) + 1 > houseLimit(state)) return false;
   state.houseTo[house] = dist;
   return true;
 }
@@ -163,23 +200,24 @@ export function setHouseDist(state, house, dist) {
 function forEachAssignment(state, visit) {
   const live = liveDists(state);
   if (!live.length) return false;
-  const cap = cableLimit(state);
+  const pCap = powerLimit(state);
+  const hCap = houseLimit(state);
   const plantN = state.plantTo.length;
   const houseN = state.houseTo.length;
-  if (plantN + houseN > live.length * cap) return false;
   const plantTo = Array(plantN);
   const houseTo = Array(houseN);
-  const load = Array(state.distOn.length).fill(0);
+  const power = Array(state.distOn.length).fill(0);
+  const housed = Array(state.distOn.length).fill(0);
 
   function placeHouse(h) {
     if (h === houseN) return visit(plantTo, houseTo);
     for (let i = 0; i < live.length; i++) {
       const d = live[i];
-      if (load[d] >= cap) continue;
+      if (housed[d] >= hCap) continue;
       houseTo[h] = d;
-      load[d] += 1;
+      housed[d] += 1;
       if (placeHouse(h + 1)) return true;
-      load[d] -= 1;
+      housed[d] -= 1;
     }
     return false;
   }
@@ -188,11 +226,11 @@ function forEachAssignment(state, visit) {
     if (p === plantN) return placeHouse(0);
     for (let i = 0; i < live.length; i++) {
       const d = live[i];
-      if (load[d] >= cap) continue;
+      if (power[d] + state.plantOut[p] > pCap) continue;
       plantTo[p] = d;
-      load[d] += 1;
+      power[d] += state.plantOut[p];
       if (placePlant(p + 1)) return true;
-      load[d] -= 1;
+      power[d] -= state.plantOut[p];
     }
     return false;
   }
@@ -204,7 +242,7 @@ function housesSpread(state) {
   return new Set(state.houseTo).size >= 2;
 }
 
-export function findSolution(state, pred) {
+export function findSolution(state, pred, best = false) {
   let found = null;
   forEachAssignment(state, (plantTo, houseTo) => {
     const probe = cloneState(state);
@@ -212,8 +250,12 @@ export function findSolution(state, pred) {
     probe.houseTo = houseTo.slice();
     if (!isBalanced(probe)) return false;
     if (pred && !pred(probe)) return false;
-    found = { plantTo: plantTo.slice(), houseTo: houseTo.slice(), shares: compute(probe).houseShare };
-    return true;
+    const shares = compute(probe).houseShare;
+    const min = Math.min(...shares);
+    if (!found || (best && min > found.min)) {
+      found = { plantTo: plantTo.slice(), houseTo: houseTo.slice(), shares, min };
+    }
+    return !best;
   });
   return found;
 }
@@ -256,7 +298,7 @@ function fallbackDistrict(seed, level) {
     phase: 'calm',
     seed: seed >>> 0,
   };
-  const sol = findSolution(state);
+  const sol = findSolution(state, null, true);
   if (sol) {
     state.plantTo = sol.plantTo;
     state.houseTo = sol.houseTo;
@@ -271,8 +313,8 @@ export function createGame(seed, level = 1) {
     const districtSeed = (base + Math.imul(k + 1, 9973) + Math.imul(night, 7919)) >>> 0;
     const rng = mulberry32(districtSeed);
     const state = blankDistrict(rng, districtSeed, night);
-    const sol = findSolution(state, housesSpread) || findSolution(state);
-    if (!sol) continue;
+    const sol = findSolution(state, housesSpread, true) || findSolution(state, null, true);
+    if (!sol || sol.min < 80) continue;
     state.plantTo = sol.plantTo;
     state.houseTo = sol.houseTo;
     if (isBalanced(state) && withinLimit(state)) return state;
@@ -327,6 +369,47 @@ function damageCandidates(state, rng) {
   return out;
 }
 
+function wiringKey(state) {
+  return state.plantTo.join(',') + '|' + state.houseTo.join(',');
+}
+
+export function canSolve(state, limit = 24000) {
+  if (isBalanced(state)) return true;
+  const live = liveDists(state);
+  if (!live.length) return false;
+  const queue = [cloneState(state)];
+  const seen = new Set([wiringKey(state)]);
+  while (queue.length) {
+    const cur = queue.shift();
+    if (seen.size > limit) return false;
+    for (let p = 0; p < cur.plantTo.length; p++) {
+      for (const d of live) {
+        if (cur.plantTo[p] === d) continue;
+        const next = cloneState(cur);
+        if (!setPlantDist(next, p, d)) continue;
+        const key = wiringKey(next);
+        if (seen.has(key)) continue;
+        if (isBalanced(next)) return true;
+        seen.add(key);
+        queue.push(next);
+      }
+    }
+    for (let h = 0; h < cur.houseTo.length; h++) {
+      for (const d of live) {
+        if (cur.houseTo[h] === d) continue;
+        const next = cloneState(cur);
+        if (!setHouseDist(next, h, d)) continue;
+        const key = wiringKey(next);
+        if (seen.has(key)) continue;
+        if (isBalanced(next)) return true;
+        seen.add(key);
+        queue.push(next);
+      }
+    }
+  }
+  return false;
+}
+
 export function startAlarm(state) {
   if (state.phase !== 'calm' && state.phase !== 'alert') return false;
   const rng = mulberry32((state.seed ^ 0xA5A5A5A5) >>> 0);
@@ -338,6 +421,7 @@ export function startAlarm(state) {
     probe.phase = 'repair';
     if (isBalanced(probe)) continue;
     if (!findSolution(probe)) continue;
+    if (!canSolve(probe)) continue;
     state.plantOut = hit.plantOut.slice();
     state.distOn = hit.distOn.slice();
     state.phase = 'repair';
