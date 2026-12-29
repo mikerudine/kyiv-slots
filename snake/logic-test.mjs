@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
-  ROWS, COLS, QUEUES, START_LEN, TICK_MIN_MS, TICK_START_MS,
-  hourLabel, createGame, queueTurn, step, spawnFood, tickMs, emptyCells, cloneState,
+  ROWS, COLS, QUEUES, START_LEN, START_LIVES, TICK_MIN_MS, TICK_START_MS, TICK_EVERY,
+  hourLabel, createGame, queueTurn, step, spawnFood, spawnPickup, tickMs, currentTickMs,
+  emptyCells, cloneState, EFFECT_MS,
 } from './logic.mjs';
 
 assert.equal(ROWS, 24);
@@ -12,13 +13,16 @@ assert.equal(hourLabel(23), '23–24');
 assert.equal(Array.from({ length: ROWS }, (_, r) => hourLabel(r)).length, 24);
 
 assert.equal(tickMs(START_LEN), TICK_START_MS);
-assert.ok(tickMs(START_LEN + 1) < tickMs(START_LEN));
-assert.ok(tickMs(START_LEN + 5) < tickMs(START_LEN + 1));
+assert.equal(tickMs(START_LEN + 1), TICK_START_MS);
+assert.equal(tickMs(START_LEN + 2), TICK_START_MS);
+assert.ok(tickMs(START_LEN + TICK_EVERY) < tickMs(START_LEN));
+assert.equal(tickMs(START_LEN + TICK_EVERY), tickMs(START_LEN + TICK_EVERY + 1));
 assert.equal(tickMs(999), TICK_MIN_MS);
 
 {
   const g = createGame(() => 0);
   assert.equal(g.snake.length, START_LEN);
+  assert.equal(g.lives, START_LIVES);
   assert.equal(g.dir, 'right');
   assert.equal(g.alive, true);
   assert.equal(g.score, 0);
@@ -58,7 +62,7 @@ assert.equal(tickMs(999), TICK_MIN_MS);
   step(g, () => 0);
   assert.equal(g.score, 1);
   assert.equal(g.snake.length, before + 1);
-  assert.ok(tickMs(g.snake.length) < tickMs(before));
+  assert.equal(tickMs(g.snake.length), tickMs(before));
   assert.ok(g.food);
   assert.notEqual(g.food.r + ',' + g.food.c, g.snake[0].r + ',' + g.snake[0].c);
 }
@@ -68,8 +72,18 @@ assert.equal(tickMs(999), TICK_MIN_MS);
   g.snake = [{ r: 0, c: 0 }];
   g.dir = 'up';
   g.food = { r: 5, c: 5 };
+  g.lives = 2;
   step(g);
-  assert.equal(g.alive, false, 'wall is death');
+  assert.equal(g.alive, true, 'wall costs a life');
+  assert.equal(g.lives, 1);
+  assert.equal(g.snake.length, START_LEN);
+  g.lives = 1;
+  g.snake = [{ r: 0, c: 0 }];
+  g.dir = 'up';
+  g.invulnSteps = 0;
+  step(g);
+  assert.equal(g.alive, false, 'last life ends the run');
+  assert.equal(g.lives, 0);
 }
 
 {
@@ -86,8 +100,8 @@ assert.equal(tickMs(999), TICK_MIN_MS);
   ];
   g.dir = 'right';
   g.food = { r: 10, c: 10 };
-  // head at 4,4 going right hits body at 4,5
   g.dir = 'down';
+  g.lives = 1;
   step(g);
   assert.equal(g.alive, false, 'self collision is death');
 }
@@ -109,15 +123,44 @@ assert.equal(tickMs(999), TICK_MIN_MS);
 
 {
   const g = createGame(() => 0);
+  g.pickup = { kind: 'life', r: g.snake[0].r, c: g.snake[0].c + 1 };
+  g.food = { r: 10, c: 0 };
+  const lives = g.lives;
+  step(g, () => 0);
+  assert.equal(g.lives, lives + 1);
+  assert.equal(g.pickup, null);
+  assert.equal(g.snake.length, START_LEN);
+}
+
+{
+  const g = createGame(() => 0);
+  g.pickup = { kind: 'fast', r: g.snake[0].r, c: g.snake[0].c + 1 };
+  g.food = { r: 10, c: 0 };
+  step(g, () => 0);
+  assert.equal(g.effect, 'fast');
+  assert.equal(g.effectLeftMs, EFFECT_MS);
+  assert.ok(currentTickMs(g) < tickMs(g.snake.length));
+  g.effect = 'slow';
+  assert.ok(currentTickMs(g) > tickMs(g.snake.length));
+}
+
+{
+  const g = createGame(() => 0);
+  spawnPickup(g, () => 0);
+  assert.ok(g.pickup);
+  assert.ok(['life', 'fast', 'slow'].includes(g.pickup.kind));
+  const occ = new Set(g.snake.map((p) => p.r + ',' + p.c));
+  occ.add(g.food.r + ',' + g.food.c);
+  assert.equal(occ.has(g.pickup.r + ',' + g.pickup.c), false);
+}
+
+{
+  const g = createGame(() => 0);
   g.snake = [];
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) g.snake.push({ r, c });
   }
-  // last remaining hole
   g.snake.pop();
-  const hole = { r: ROWS - 1, c: COLS - 1 };
-  g.snake[0] = { ...hole, c: hole.c - 1 };
-  // rebuild a valid snake that fills all but one cell and can eat it
   const cells = [];
   for (let r = 0; r < ROWS; r++) {
     if (r % 2 === 0) {
@@ -145,7 +188,9 @@ assert.equal(tickMs(999), TICK_MIN_MS);
   const g = createGame(() => 0.3);
   const copy = cloneState(g);
   copy.snake[0].c = 0;
+  copy.lives = 1;
   assert.notEqual(g.snake[0].c, 0);
+  assert.equal(g.lives, START_LIVES);
 }
 
 {

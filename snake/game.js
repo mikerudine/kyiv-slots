@@ -1,7 +1,8 @@
 /* One Day in Kyiv — Light Snake ("Змійка світла")
    Classic snake on the 24×10 outage-queue schedule. */
 import {
-  ROWS, COLS, QUEUES, hourLabel, createGame, queueTurn, step, tickMs, cloneState,
+  ROWS, COLS, QUEUES, hourLabel, createGame, queueTurn, step, currentTickMs, cloneState,
+  spawnPickup,
 } from './logic.mjs';
 
 const BEST_KEY = 'snake-best';
@@ -30,16 +31,20 @@ const T = {
     score: 'світло',
     best: 'рекорд',
     len: 'довжина',
+    lives: 'життя',
     legend: 'Легенда',
     legendOff: 'без світла',
     legendFood: 'є світло',
     legendSnake: 'змійка',
+    legendLife: 'D — плюс життя',
+    legendFast: 'ON — швидше на 10 с',
+    legendSlow: 'OFF — повільніше на 10 с',
     legendQueues: 'колонки = черги 1.1–5.2',
     legendHours: 'рядки = години 00–24',
     corner: 'Час/Гр.',
-    hint: 'Свайп або стрілки / WASD. Збирай жовті години зі світлом. Сірі з блискавкою — темрява, по них можна повзати. Що довший хвіст — то швидше змійка. Стіна або власний хвіст — кінець. P — пауза.',
+    hint: 'Свайп або стрілки / WASD. Збирай жовті години зі світлом. Сірі з блискавкою — темрява, по них можна повзати. Швидкість росте кожні 3 клітинки хвоста. На старті 3 життя. D дає життя, ON прискорює, OFF сповільнює. Остання втрата життя — кінець. P — пауза.',
     start: 'Змійка світла',
-    startB: 'Класична змійка на графіку черг: рядки — години, колонки — черги. Поле заповнене блоками без світла. Збирай блоки, де світло увімкнене.',
+    startB: 'Класична змійка на графіку черг: рядки — години, колонки — черги. Поле заповнене блоками без світла. Збирай блоки, де світло увімкнене. На старті 3 життя.',
     go: 'Грати',
     pause: 'Пауза',
     pauseB: 'Натисни, щоб продовжити.',
@@ -55,16 +60,20 @@ const T = {
     score: 'power',
     best: 'best',
     len: 'length',
+    lives: 'lives',
     legend: 'Legend',
     legendOff: 'no power',
     legendFood: 'power on',
     legendSnake: 'snake',
+    legendLife: 'D — extra life',
+    legendFast: 'ON — faster for 10 s',
+    legendSlow: 'OFF — slower for 10 s',
     legendQueues: 'columns = queues 1.1–5.2',
     legendHours: 'rows = hours 00–24',
     corner: 'Time/Q.',
-    hint: 'Swipe or arrows / WASD. Collect yellow hours with power on. Grey bolted cells are dark — you can crawl over them. The longer the tail, the faster the snake. Wall or your own tail ends the run. P pauses.',
+    hint: 'Swipe or arrows / WASD. Collect yellow hours with power on. Grey bolted cells are dark — you can crawl over them. Speed rises every 3 tail cells. You start with 3 lives. D gives a life, ON speeds up, OFF slows down. The last lost life ends the run. P pauses.',
     start: 'Light snake',
-    startB: 'Classic snake on the queue timetable: rows are hours, columns are queues. The board is filled with power-off blocks. Collect the blocks where the lights are on.',
+    startB: 'Classic snake on the queue timetable: rows are hours, columns are queues. The board is filled with power-off blocks. Collect the blocks where the lights are on. You start with 3 lives.',
     go: 'Play',
     pause: 'Paused',
     pauseB: 'Tap to resume.',
@@ -92,7 +101,14 @@ let game = createGame();
 let best = Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0);
 let dropAcc = 0;
 let lastTs = 0;
+let pickupWaitMs = 0;
 let metrics = { cellW: 28, cellH: 24, ox: 44, oy: 22, hourW: 44, dayH: 22, boardW: 324, boardH: 598 };
+
+const PICKUP_EVERY_MS = 7000;
+const PICKUP_LIFE_MS = 12000;
+const dtekD = new Image();
+dtekD.src = 'dtek-d.svg';
+dtekD.onload = () => draw();
 
 function L() { return T[lang] || T.ua; }
 
@@ -171,6 +187,47 @@ function paintFood(c, r) {
   boardCtx.fillStyle = COL.foodFill;
   boardCtx.fillRect(x, y, cellW, cellH);
   drawBolt(boardCtx, x + (cellW - boltSize) / 2 + inset, y + (cellH - boltSize) / 2 + inset, boltSize - inset * 2, COL.boltYellow, false);
+}
+
+function paintPickup(c, r, kind) {
+  const { x, y, cellW, cellH } = cellBox(c, r);
+  boardCtx.fillStyle = '#152033';
+  boardCtx.fillRect(x, y, cellW, cellH);
+  const pad = Math.max(2, Math.min(cellW, cellH) * 0.14);
+  if (kind === 'life') {
+    if (dtekD.complete && (dtekD.naturalWidth || dtekD.width)) {
+      const box = Math.min(cellW, cellH) - pad * 2;
+      boardCtx.drawImage(dtekD, x + (cellW - box) / 2, y + (cellH - box) / 2, box, box);
+    } else {
+      boardCtx.fillStyle = '#f5c518';
+      boardCtx.font = '800 ' + Math.max(10, Math.floor(Math.min(cellW, cellH) * 0.62)) + 'px system-ui,sans-serif';
+      boardCtx.textAlign = 'center';
+      boardCtx.textBaseline = 'middle';
+      boardCtx.fillText('D', x + cellW / 2, y + cellH / 2 + 0.5);
+    }
+    return;
+  }
+  const on = kind === 'fast';
+  const w = cellW - pad * 2;
+  const h = Math.max(8, (cellH - pad * 2) * 0.55);
+  const sx = x + pad;
+  const sy = y + (cellH - h) / 2;
+  boardCtx.fillStyle = on ? '#f5c518' : '#6b7380';
+  boardCtx.beginPath();
+  const rad = h / 2;
+  boardCtx.moveTo(sx + rad, sy);
+  boardCtx.arcTo(sx + w, sy, sx + w, sy + h, rad);
+  boardCtx.arcTo(sx + w, sy + h, sx, sy + h, rad);
+  boardCtx.arcTo(sx, sy + h, sx, sy, rad);
+  boardCtx.arcTo(sx, sy, sx + w, sy, rad);
+  boardCtx.closePath();
+  boardCtx.fill();
+  const knob = Math.max(3, h * 0.36);
+  const kx = on ? sx + w - rad : sx + rad;
+  boardCtx.fillStyle = on ? '#121821' : '#f2f5fa';
+  boardCtx.beginPath();
+  boardCtx.arc(kx, sy + h / 2, knob, 0, Math.PI * 2);
+  boardCtx.fill();
 }
 
 function paintSnake(c, r, head) {
@@ -254,6 +311,7 @@ function draw() {
     for (let c = 0; c < COLS; c++) {
       if (snakeKeys.has(r + ',' + c)) continue;
       if (game.food && game.food.r === r && game.food.c === c) paintFood(c, r);
+      else if (game.pickup && game.pickup.r === r && game.pickup.c === c) paintPickup(c, r, game.pickup.kind);
       else paintOff(c, r);
     }
   }
@@ -268,6 +326,9 @@ function legendHtml(LL) {
     '<span><i class="sw off"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2f5fa" d="M13.2 2.2 6.4 13.1h4.3l-1.6 8.7 8.2-12.4h-4.5z"/><path stroke="#f2f5fa" stroke-width="2.4" stroke-linecap="round" d="M5 5.5 19 18.5"/></svg></i><em>' + LL.legendOff + '</em></span>' +
     '<span><i class="sw food"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f5c518" d="M13.2 2.2 6.4 13.1h4.3l-1.6 8.7 8.2-12.4h-4.5z"/></svg></i><em>' + LL.legendFood + '</em></span>' +
     '<span><i class="sw snake"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#121821" d="M13.2 2.2 6.4 13.1h4.3l-1.6 8.7 8.2-12.4h-4.5z"/></svg></i><em>' + LL.legendSnake + '</em></span>' +
+    '<span><i class="sw life"><img src="dtek-d.svg" alt=""></i><em>' + LL.legendLife + '</em></span>' +
+    '<span><i class="sw fast"></i><em>' + LL.legendFast + '</em></span>' +
+    '<span><i class="sw slow"></i><em>' + LL.legendSlow + '</em></span>' +
     '<span><em>' + LL.legendQueues + '</em></span>' +
     '<span><em>' + LL.legendHours + '</em></span>'
   );
@@ -281,6 +342,10 @@ function updateHud(forceChrome) {
   $('score').textContent = String(game.score);
   $('best').textContent = String(best);
   $('len').textContent = String(game.snake.length);
+  const lifeTxt = String(game.lives | 0);
+  if (game.effect === 'fast') $('lives').textContent = lifeTxt + ' · ON ' + Math.ceil((game.effectLeftMs || 0) / 1000);
+  else if (game.effect === 'slow') $('lives').textContent = lifeTxt + ' · OFF ' + Math.ceil((game.effectLeftMs || 0) / 1000);
+  else $('lives').textContent = lifeTxt;
   if (hudPaused !== paused) {
     hudPaused = paused;
     $('pauseBtn').textContent = paused ? '▶' : '⏸';
@@ -295,6 +360,7 @@ function updateHud(forceChrome) {
   $('scoreLbl').textContent = LL.score;
   $('bestLbl').textContent = LL.best;
   $('lenLbl').textContent = LL.len;
+  $('livesLbl').textContent = LL.lives;
   $('legTitle').textContent = LL.legend;
   $('hint').textContent = LL.hint;
   $('pauseBtn').textContent = paused ? '▶' : '⏸';
@@ -376,6 +442,7 @@ function resetGame() {
   won = false;
   paused = false;
   dropAcc = 0;
+  pickupWaitMs = 0;
   running = true;
   lastTs = performance.now();
   hideOverlay();
@@ -428,13 +495,31 @@ function frame(ts) {
   if (!running || paused || over) { draw(); return; }
   const dt = Math.min(50, ts - lastTs);
   lastTs = ts;
+  if (game.effectLeftMs > 0) {
+    game.effectLeftMs = Math.max(0, game.effectLeftMs - dt);
+    if (game.effectLeftMs <= 0) game.effect = null;
+  }
+  if (game.pickup) {
+    game.pickupAgeMs = (game.pickupAgeMs || 0) + dt;
+    if (game.pickupAgeMs >= PICKUP_LIFE_MS) {
+      game.pickup = null;
+      game.pickupAgeMs = 0;
+    }
+  } else {
+    pickupWaitMs += dt;
+    if (pickupWaitMs >= PICKUP_EVERY_MS) {
+      pickupWaitMs = 0;
+      spawnPickup(game);
+    }
+  }
   dropAcc += dt;
-  const stepMs = tickMs(game.snake.length);
+  const stepMs = currentTickMs(game);
   while (dropAcc >= stepMs) {
     dropAcc -= stepMs;
     tick();
     if (!running || over) break;
   }
+  updateHud();
   draw();
 }
 
@@ -525,7 +610,10 @@ window.__snake = {
   ROWS, COLS, QUEUES,
   state: () => ({
     running, paused, over, won, best,
-    tickMs: tickMs(game.snake.length),
+    tickMs: currentTickMs(game),
+    lives: game.lives,
+    pickup: game.pickup,
+    effect: game.effect,
     game: cloneState(game),
     metrics: { ...metrics },
     hourLabels: Array.from({ length: ROWS }, (_, r) => hourLabel(r)),
@@ -545,6 +633,13 @@ window.__snake = {
     game = cloneState(next);
     draw();
     updateHud();
+  },
+  spawnPickup: (kind) => {
+    spawnPickup(game);
+    if (kind && game.pickup) game.pickup.kind = kind;
+    draw();
+    updateHud();
+    return game.pickup;
   },
 };
 
