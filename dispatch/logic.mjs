@@ -1,23 +1,21 @@
 /**
- * «Диспетчерська» — balance house lights after air-raid hits.
+ * «Диспетчерська» — one district, one night, then the next district.
  * Pure logic, no DOM.
  *
- * 4 plants → 3 distributors → 6 houses.
- * Plants and houses keep one cable each; the player retargets those cables.
- * Houses are never damaged. Waves hit plants, then distributors.
+ * Plants 2–4, distributors 2–4, houses 4–6. The player retargets cables.
+ * While two or more distributors are live, none of them may take every cable.
+ * Houses are never damaged.
  */
 
-export const PLANTS = 4;
-export const DISTS = 3;
-export const HOUSES = 6;
 export const PLANT_FULL = 6;
-export const SPREAD_OK = 1;
+export const PLANT_HALF = 3;
+export const SHARE_OK = 10;
+export const HOUSE_KINDS = ['house', 'block', 'tower'];
+export const HOUSE_NORM = { house: 2, block: 4, tower: 6 };
 
-export const WAVES = [
-  { id: 'plants', plants: [0, 3, 6, 6], dists: [true, true, true] },
-  { id: 'dists', plants: [0, 3, 6, 6], dists: [false, true, true] },
-  { id: 'combo', plants: [0, 3, 3, 6], dists: [false, true, true] },
-];
+export function houseNorm(kind) {
+  return HOUSE_NORM[kind] || HOUSE_NORM.house;
+}
 
 export function cloneState(state) {
   return {
@@ -25,7 +23,8 @@ export function cloneState(state) {
     distOn: state.distOn.slice(),
     plantTo: state.plantTo.slice(),
     houseTo: state.houseTo.slice(),
-    wave: state.wave | 0,
+    houseKind: state.houseKind.slice(),
+    level: state.level | 0,
     phase: state.phase,
     seed: state.seed >>> 0,
   };
@@ -42,158 +41,307 @@ function mulberry32(seed) {
   };
 }
 
-export function createGame(seed) {
-  const s = (seed == null ? (Math.random() * 0x100000000) : seed) >>> 0;
-  return {
-    plantOut: [PLANT_FULL, PLANT_FULL, PLANT_FULL, PLANT_FULL],
-    distOn: [true, true, true],
-    plantTo: [0, 0, 1, 1],
-    houseTo: [0, 0, 0, 1, 1, 1],
-    wave: 0,
-    phase: 'calm',
-    seed: s,
-  };
-}
-
 export function rngFor(state) {
   return mulberry32(state.seed || 1);
 }
 
+function randInt(rng, lo, hi) {
+  return lo + Math.floor(rng() * (hi - lo + 1));
+}
+
 export function liveDists(state) {
   const out = [];
-  for (let d = 0; d < DISTS; d++) if (state.distOn[d]) out.push(d);
+  for (let d = 0; d < state.distOn.length; d++) if (state.distOn[d]) out.push(d);
   return out;
 }
 
+export function cableCount(state, dist) {
+  let n = 0;
+  for (let p = 0; p < state.plantTo.length; p++) if (state.plantTo[p] === dist) n += 1;
+  for (let h = 0; h < state.houseTo.length; h++) if (state.houseTo[h] === dist) n += 1;
+  return n;
+}
+
+export function cableLimit(state) {
+  const live = liveDists(state).length;
+  const total = state.plantTo.length + state.houseTo.length;
+  if (live <= 1) return total;
+  return total - 1;
+}
+
+export function withinLimit(state) {
+  const cap = cableLimit(state);
+  for (const d of liveDists(state)) {
+    if (cableCount(state, d) > cap) return false;
+  }
+  return true;
+}
+
 export function compute(state) {
-  const distIn = [0, 0, 0];
-  const distHouses = [0, 0, 0];
-  for (let p = 0; p < PLANTS; p++) {
+  const distN = state.distOn.length;
+  const distIn = Array(distN).fill(0);
+  const distHouses = Array(distN).fill(0);
+  const distDemand = Array(distN).fill(0);
+  const distCables = Array(distN).fill(0);
+  for (let p = 0; p < state.plantOut.length; p++) {
     const d = state.plantTo[p];
-    if (d >= 0 && d < DISTS && state.distOn[d]) distIn[d] += state.plantOut[p];
-  }
-  for (let h = 0; h < HOUSES; h++) {
-    const d = state.houseTo[h];
-    if (d >= 0 && d < DISTS && state.distOn[d]) distHouses[d] += 1;
-  }
-  const houseLight = [];
-  for (let h = 0; h < HOUSES; h++) {
-    const d = state.houseTo[h];
-    if (d < 0 || d >= DISTS || !state.distOn[d] || distHouses[d] === 0) {
-      houseLight.push(0);
-    } else {
-      houseLight.push(distIn[d] / distHouses[d]);
+    if (d >= 0 && d < distN) {
+      distCables[d] += 1;
+      if (state.distOn[d]) distIn[d] += state.plantOut[p];
     }
   }
-  const min = Math.min(...houseLight);
-  const max = Math.max(...houseLight);
-  const total = houseLight.reduce((a, b) => a + b, 0);
+  for (let h = 0; h < state.houseTo.length; h++) {
+    const d = state.houseTo[h];
+    if (d >= 0 && d < distN) {
+      distCables[d] += 1;
+      if (state.distOn[d]) {
+        distHouses[d] += 1;
+        distDemand[d] += houseNorm(state.houseKind[h]);
+      }
+    }
+  }
+  const houseLight = [];
+  const houseShare = [];
+  for (let h = 0; h < state.houseTo.length; h++) {
+    const d = state.houseTo[h];
+    const norm = houseNorm(state.houseKind[h]);
+    if (d < 0 || d >= distN || !state.distOn[d] || distDemand[d] <= 0) {
+      houseLight.push(0);
+      houseShare.push(0);
+    } else {
+      const share = (distIn[d] / distDemand[d]) * 100;
+      houseShare.push(share);
+      houseLight.push(norm * share / 100);
+    }
+  }
+  const shown = houseShare.map((v) => Math.round(v));
+  const min = Math.min(...shown);
+  const max = Math.max(...shown);
   return {
     distIn,
     distHouses,
+    distDemand,
+    distCables,
     houseLight,
+    houseShare: shown,
     min,
     max,
     spread: max - min,
-    total,
     plantTotal: state.plantOut.reduce((a, b) => a + b, 0),
+    cableLimit: cableLimit(state),
   };
 }
 
 export function isBalanced(state) {
   const c = compute(state);
   if (c.plantTotal <= 0) return false;
-  if (c.houseLight.some((v) => v <= 0)) return false;
-  return c.spread <= SPREAD_OK + 1e-9;
+  if (!withinLimit(state)) return false;
+  if (c.houseShare.some((v) => v <= 0)) return false;
+  return c.spread <= SHARE_OK;
+}
+
+function canAccept(state, dist, fromDist) {
+  if (dist < 0 || dist >= state.distOn.length || !state.distOn[dist]) return false;
+  if (fromDist === dist) return true;
+  return cableCount(state, dist) < cableLimit(state);
 }
 
 export function setPlantDist(state, plant, dist) {
-  if (plant < 0 || plant >= PLANTS) return false;
-  if (dist < 0 || dist >= DISTS || !state.distOn[dist]) return false;
+  if (plant < 0 || plant >= state.plantTo.length) return false;
+  if (!canAccept(state, dist, state.plantTo[plant])) return false;
   state.plantTo[plant] = dist;
   return true;
 }
 
 export function setHouseDist(state, house, dist) {
-  if (house < 0 || house >= HOUSES) return false;
-  if (dist < 0 || dist >= DISTS || !state.distOn[dist]) return false;
+  if (house < 0 || house >= state.houseTo.length) return false;
+  if (!canAccept(state, dist, state.houseTo[house])) return false;
   state.houseTo[house] = dist;
   return true;
 }
 
-export function applyWave(state, waveIndex) {
-  const wave = WAVES[waveIndex];
-  if (!wave) return false;
-  state.plantOut = wave.plants.slice();
-  state.distOn = wave.dists.slice();
-  state.wave = waveIndex + 1;
-  state.phase = 'repair';
-  for (let p = 0; p < PLANTS; p++) {
-    if (!state.distOn[state.plantTo[p]]) {
-      const live = liveDists(state);
-      if (live.length) state.plantTo[p] = live[0];
-    }
-  }
-  return true;
-}
-
-export function startAlarm(state) {
-  if (state.phase !== 'calm') return false;
-  return applyWave(state, 0);
-}
-
-export function advanceWave(state) {
-  if (state.phase !== 'repair' || !isBalanced(state)) return false;
-  if (state.wave >= WAVES.length) {
-    state.phase = 'won';
-    return true;
-  }
-  return applyWave(state, state.wave);
-}
-
-function forEachAssignment(live, visit) {
-  const n = live.length;
-  if (!n) return false;
-  const plantTo = [0, 0, 0, 0];
-  const houseTo = [0, 0, 0, 0, 0, 0];
-  const plantMax = n ** PLANTS;
-  const houseMax = n ** HOUSES;
-  for (let pc = 0; pc < plantMax; pc++) {
-    let x = pc;
-    for (let p = 0; p < PLANTS; p++) {
-      plantTo[p] = live[x % n];
-      x = (x / n) | 0;
-    }
-    for (let hc = 0; hc < houseMax; hc++) {
-      let y = hc;
-      for (let h = 0; h < HOUSES; h++) {
-        houseTo[h] = live[y % n];
-        y = (y / n) | 0;
-      }
-      if (visit(plantTo, houseTo)) return true;
-    }
-  }
-  return false;
-}
-
-export function findSolution(state) {
+function forEachAssignment(state, visit) {
   const live = liveDists(state);
+  if (!live.length) return false;
+  const cap = cableLimit(state);
+  const plantN = state.plantTo.length;
+  const houseN = state.houseTo.length;
+  if (plantN + houseN > live.length * cap) return false;
+  const plantTo = Array(plantN);
+  const houseTo = Array(houseN);
+  const load = Array(state.distOn.length).fill(0);
+
+  function placeHouse(h) {
+    if (h === houseN) return visit(plantTo, houseTo);
+    for (let i = 0; i < live.length; i++) {
+      const d = live[i];
+      if (load[d] >= cap) continue;
+      houseTo[h] = d;
+      load[d] += 1;
+      if (placeHouse(h + 1)) return true;
+      load[d] -= 1;
+    }
+    return false;
+  }
+
+  function placePlant(p) {
+    if (p === plantN) return placeHouse(0);
+    for (let i = 0; i < live.length; i++) {
+      const d = live[i];
+      if (load[d] >= cap) continue;
+      plantTo[p] = d;
+      load[d] += 1;
+      if (placePlant(p + 1)) return true;
+      load[d] -= 1;
+    }
+    return false;
+  }
+
+  return placePlant(0);
+}
+
+function housesSpread(state) {
+  return new Set(state.houseTo).size >= 2;
+}
+
+export function findSolution(state, pred) {
   let found = null;
-  forEachAssignment(live, (plantTo, houseTo) => {
+  forEachAssignment(state, (plantTo, houseTo) => {
     const probe = cloneState(state);
     probe.plantTo = plantTo.slice();
     probe.houseTo = houseTo.slice();
-    if (isBalanced(probe)) {
-      found = { plantTo: plantTo.slice(), houseTo: houseTo.slice(), lights: compute(probe).houseLight };
-      return true;
-    }
-    return false;
+    if (!isBalanced(probe)) return false;
+    if (pred && !pred(probe)) return false;
+    found = { plantTo: plantTo.slice(), houseTo: houseTo.slice(), shares: compute(probe).houseShare };
+    return true;
   });
   return found;
 }
 
-export function waveIsSolvable(waveIndex) {
-  const state = createGame(1);
-  applyWave(state, waveIndex);
-  return !!findSolution(state);
+function pickKinds(rng, houseN) {
+  const kinds = [];
+  for (let i = 0; i < houseN; i++) kinds.push(HOUSE_KINDS[randInt(rng, 0, HOUSE_KINDS.length - 1)]);
+  if (houseN >= 3) {
+    for (let k = 0; k < HOUSE_KINDS.length; k++) {
+      if (!kinds.includes(HOUSE_KINDS[k])) kinds[k] = HOUSE_KINDS[k];
+    }
+  }
+  return kinds;
+}
+
+function blankDistrict(rng, seed, level) {
+  const plantN = randInt(rng, 2, 4);
+  const distN = randInt(rng, 2, 4);
+  const houseN = randInt(rng, 4, 6);
+  return {
+    plantOut: Array(plantN).fill(PLANT_FULL),
+    distOn: Array(distN).fill(true),
+    plantTo: Array(plantN).fill(0),
+    houseTo: Array(houseN).fill(0),
+    houseKind: pickKinds(rng, houseN),
+    level,
+    phase: 'calm',
+    seed: seed >>> 0,
+  };
+}
+
+function fallbackDistrict(seed, level) {
+  const state = {
+    plantOut: [PLANT_FULL, PLANT_FULL, PLANT_FULL],
+    distOn: [true, true],
+    plantTo: [0, 0, 1],
+    houseTo: [0, 0, 1, 1],
+    houseKind: ['house', 'block', 'tower', 'house'],
+    level,
+    phase: 'calm',
+    seed: seed >>> 0,
+  };
+  const sol = findSolution(state);
+  if (sol) {
+    state.plantTo = sol.plantTo;
+    state.houseTo = sol.houseTo;
+  }
+  return state;
+}
+
+export function createGame(seed, level = 1) {
+  const base = (seed == null ? (Math.random() * 0x100000000) : seed) >>> 0;
+  const night = Math.max(1, level | 0);
+  for (let k = 0; k < 48; k++) {
+    const districtSeed = (base + Math.imul(k + 1, 9973) + Math.imul(night, 7919)) >>> 0;
+    const rng = mulberry32(districtSeed);
+    const state = blankDistrict(rng, districtSeed, night);
+    const sol = findSolution(state, housesSpread) || findSolution(state);
+    if (!sol) continue;
+    state.plantTo = sol.plantTo;
+    state.houseTo = sol.houseTo;
+    if (isBalanced(state) && withinLimit(state)) return state;
+  }
+  return fallbackDistrict(base, night);
+}
+
+export function nextLevel(state) {
+  const seed = ((state.seed || 1) + 0x9E3779B9 + Math.imul(state.level + 1, 2654435761)) >>> 0;
+  return createGame(seed, (state.level | 0) + 1);
+}
+
+function damageCandidates(state, rng) {
+  const plants = state.plantOut.length;
+  const dists = state.distOn.length;
+  const out = [];
+  for (let i = 0; i < 18; i++) {
+    const plantOut = Array(plants).fill(PLANT_FULL);
+    const distOn = Array(dists).fill(true);
+    const dead = randInt(rng, 0, plants - 1);
+    plantOut[dead] = 0;
+    if (plants > 1 && rng() < 0.75) {
+      let half = randInt(rng, 0, plants - 1);
+      if (half === dead) half = (half + 1) % plants;
+      plantOut[half] = PLANT_HALF;
+    }
+    if (dists >= 2 && rng() < 0.5) distOn[randInt(rng, 0, dists - 1)] = false;
+    if (plantOut.every((v) => v <= 0)) continue;
+    if (!distOn.some(Boolean)) continue;
+    out.push({ plantOut, distOn });
+  }
+  for (let d = 0; d < dists; d++) {
+    if (!state.houseTo.includes(d) && !state.plantTo.includes(d)) continue;
+    if (dists < 2) break;
+    const distOn = Array(dists).fill(true);
+    distOn[d] = false;
+    out.push({ plantOut: Array(plants).fill(PLANT_FULL), distOn });
+    const plantOut = Array(plants).fill(PLANT_FULL);
+    plantOut[0] = 0;
+    out.push({ plantOut, distOn: distOn.slice() });
+  }
+  for (let p = 0; p < plants; p++) {
+    const plantOut = Array(plants).fill(PLANT_FULL);
+    plantOut[p] = 0;
+    out.push({ plantOut, distOn: Array(dists).fill(true) });
+    if (plants > 1) {
+      const half = plantOut.slice();
+      half[(p + 1) % plants] = PLANT_HALF;
+      out.push({ plantOut: half, distOn: Array(dists).fill(true) });
+    }
+  }
+  return out;
+}
+
+export function startAlarm(state) {
+  if (state.phase !== 'calm' && state.phase !== 'alert') return false;
+  const rng = mulberry32((state.seed ^ 0xA5A5A5A5) >>> 0);
+  const tries = damageCandidates(state, rng);
+  for (const hit of tries) {
+    const probe = cloneState(state);
+    probe.plantOut = hit.plantOut.slice();
+    probe.distOn = hit.distOn.slice();
+    probe.phase = 'repair';
+    if (isBalanced(probe)) continue;
+    if (!findSolution(probe)) continue;
+    state.plantOut = hit.plantOut.slice();
+    state.distOn = hit.distOn.slice();
+    state.phase = 'repair';
+    return true;
+  }
+  return false;
 }

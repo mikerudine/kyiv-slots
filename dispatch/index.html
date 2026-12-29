@@ -25,7 +25,9 @@ header .spacer{flex:1;min-width:0}
 .stat b{font-variant-numeric:tabular-nums;font-size:15px;color:#f2f5fa}
 #alertBar{display:none;flex:none;background:#7f1d1d;color:#fee2e2;border:1px solid #111;border-radius:10px;font-weight:900;font-size:13px;padding:7px 10px}
 #alertBar.show{display:block}
-#boardCard{background:#0f141c;border:1px solid #2a3344;border-radius:10px;overflow:hidden;flex:1 1 0;min-height:0;touch-action:none}
+#boardCard{position:relative;background:#0f141c;border:1px solid #2a3344;border-radius:10px;overflow:hidden;flex:1 1 0;min-height:0;touch-action:none}
+#blackout{display:none;position:absolute;inset:0;background:#02040a;color:#fecaca;align-items:center;justify-content:center;z-index:3;font-weight:900;font-size:42px;letter-spacing:.12em}
+#blackout.show{display:flex}
 #board{display:block;width:100%;height:100%;touch-action:none}
 #hint{flex:none;margin:0;font-size:12px;line-height:1.35;color:#a7b1c2;min-height:32px}
 #actions{display:flex;gap:8px;flex:none}
@@ -50,15 +52,15 @@ header .spacer{flex:1;min-width:0}
     <button id="lang" type="button">UA</button>
   </header>
   <div id="hud">
-    <div class="stat"><span id="waveLbl">хвиля</span><b id="waveVal">0/3</b></div>
+    <div class="stat"><span id="waveLbl">район</span><b id="waveVal">1</b></div>
     <div class="stat"><span id="powLbl">мережа</span><b id="powVal">24</b></div>
-    <div class="stat"><span id="sprLbl">розкид</span><b id="sprVal">0</b></div>
+    <div class="stat"><span id="sprLbl">розкид %</span><b id="sprVal">0</b></div>
   </div>
   <div id="alertBar">Повітряна тривога</div>
-  <div id="boardCard"><canvas id="board" width="360" height="560" aria-label="dispatch board"></canvas></div>
+  <div id="boardCard"><canvas id="board" width="360" height="560" aria-label="dispatch board"></canvas><div id="blackout"><span id="blackoutWord">ТРИВОГА</span></div></div>
   <p id="hint"></p>
   <div id="actions">
-    <button type="button" id="alarmBtn">Тривога</button>
+    <button type="button" id="alarmBtn">Почали</button>
     <button type="button" id="nextBtn" disabled>Далі</button>
   </div>
 </div>

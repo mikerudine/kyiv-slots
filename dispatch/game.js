@@ -1,49 +1,63 @@
-/* One Day in Kyiv — «Диспетчерська»: tangled grid, equal house lights. */
+/* One Day in Kyiv — «Диспетчерська»: one random district per night. */
 import {
-  PLANTS, DISTS, HOUSES, WAVES, createGame, compute, isBalanced,
-  setPlantDist, setHouseDist, startAlarm, advanceWave, cloneState, rngFor,
+  PLANT_FULL, createGame, nextLevel, compute, isBalanced,
+  setPlantDist, setHouseDist, startAlarm, cloneState, rngFor,
+  cableLimit, cableCount,
 } from './logic.mjs';
 
 const LANG_KEY = 'dispatch-lang';
+const ALERT_MS = 2000;
 const T = {
   ua: {
     title: 'Диспетчерська',
-    wave: 'хвиля',
+    level: 'район',
     power: 'мережа',
-    spread: 'розкид',
+    spread: 'розкид %',
     alert: 'Повітряна тривога',
-    alarm: 'Тривога',
+    alarmWord: 'ТРИВОГА',
+    began: 'Почали',
     next: 'Далі',
     start: 'Диспетчерська',
-    startB: 'Зверху 6 будинків, посередині 3 розподільники, знизу 4 станції. Дроти переплутані. Тягни кінець кабелю на інший розподільник. Після тривоги знову зроби світло в домах майже порівну. Будинки тривога не чіпає.',
+    startB: 'Район щоночі інший: 2–4 станції, 2–4 розподільники, 4–6 будинків. Приватний дім бере 2, пʼятиповерхівка 4, висотка 6. Розподільник ділить потужність за цією нормою, а на будинку видно частку норми у відсотках. Частки мають зійтися в межах 10%. Тягни кабель на інший розподільник. На один розподільник не можна зібрати всі дроти, поки живий ще хоч один. Тисни «Почали» — буде тривога, і розклад зміниться.',
     go: 'Грати',
-    win: 'Ніч пережита',
-    winB: (n) => `Три хвилі позаду. Рівних розкладок: ${n}.`,
-    again: 'Ще раз',
-    hintCalm: 'Спочатку роздивись клубок. Тап по вузлу підсвічує його лінії. Потім тисни «Тривога».',
-    hintRepair: 'Перекидай кабелі, поки розкид між домами не стане 1 або менше і жоден дім не буде темним.',
-    hintReady: 'Світло знову майже порівну. Тисни «Далі».',
-    hintWin: 'Усі хвилі закриті.',
+    won: 'Ніч пережита',
+    wonB: (n) => `Район знову зі світлом. Пережитих ночей: ${n}.`,
+    nextDistrict: 'Наступний район',
+    hintCalm: 'Роздивись клубок. Тап по вузлу підсвічує його лінії. Потім тисни «Почали».',
+    hintAlert: 'Повітряна тривога.',
+    hintRepair: 'Перекидай кабелі, поки частки норми не зійдуться в межах 10% і жоден дім не буде темним.',
+    hintFull: 'Розподільник уже тримає всі дроти, які може. Поки живий інший, сюди більше не можна.',
+    hintReady: 'Частки норми зійшлися. Тисни «Далі».',
+    hintWin: 'Ніч пережита.',
   },
   en: {
     title: 'Dispatch desk',
-    wave: 'wave',
+    level: 'district',
     power: 'grid',
-    spread: 'spread',
+    spread: 'spread %',
     alert: 'Air-raid alert',
-    alarm: 'Alert',
+    alarmWord: 'ALERT',
+    began: 'Started',
     next: 'Next',
     start: 'Dispatch desk',
-    startB: 'Six houses on top, three distributors in the middle, four plants below. The cables are tangled. Drag a cable end onto another distributor. After each alert, make the houses nearly equal again. Alerts never hit the houses.',
+    startB: 'Each night is a different district: 2–4 plants, 2–4 distributors, 4–6 buildings. A private house needs 2, a five-story block 4, a tower 6. A distributor splits power by that norm, and each building shows its share of the norm as a percent. The shares must meet within 10%. Drag a cable onto another distributor. One distributor cannot take every cable while another is still live. Press Started: the alert hits, and the layout changes.',
     go: 'Play',
-    win: 'Night survived',
-    winB: (n) => `Three waves done. Balanced layouts: ${n}.`,
-    again: 'Play again',
-    hintCalm: 'Read the tangle first. Tap a node to light its lines. Then press Alert.',
-    hintRepair: 'Retarget cables until the house spread is 1 or less and no house is dark.',
-    hintReady: 'The lights are nearly even again. Press Next.',
-    hintWin: 'Every wave is closed.',
+    won: 'Night survived',
+    wonB: (n) => `The district has light again. Nights survived: ${n}.`,
+    nextDistrict: 'Next district',
+    hintCalm: 'Read the tangle. Tap a node to light its lines. Then press Started.',
+    hintAlert: 'Air-raid alert.',
+    hintRepair: 'Retarget cables until the norm shares meet within 10% and no house is dark.',
+    hintFull: 'That distributor already holds every cable it can. While another is live, it cannot take more.',
+    hintReady: 'The norm shares meet. Press Next.',
+    hintWin: 'Night survived.',
   },
+};
+
+const HOUSE = {
+  house: { w: 30, body: 26, roof: 14 },
+  block: { w: 26, body: 50, roof: 0 },
+  tower: { w: 22, body: 74, roof: 8 },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -53,12 +67,13 @@ const boardCtx = boardCv.getContext('2d');
 let lang = localStorage.getItem(LANG_KEY) || localStorage.getItem('menu-lang') || 'ua';
 let overlayMode = 'start';
 let running = false;
-let statsLogged = false;
 let game = createGame();
 let metrics = null;
 let drag = null;
 let focus = null;
-let balances = 0;
+let nights = 0;
+let alertTimer = 0;
+let fullHint = false;
 
 const airAlert = (window.KyivSfx && KyivSfx.load)
   ? KyivSfx.load('../coloring/audio/air-alert.mp3', { volume: 0.55 })
@@ -71,6 +86,16 @@ function fmtLight(n) {
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
+function fmtShare(n) {
+  return `${Math.round(n)}%`;
+}
+
+function plantN() { return game.plantOut.length; }
+function distN() { return game.distOn.length; }
+function houseN() { return game.houseTo.length; }
+
+function houseSpec(kind) { return HOUSE[kind] || HOUSE.house; }
+
 function layout() {
   const card = $('boardCard');
   const cssW = Math.max(240, card.clientWidth || 360);
@@ -82,21 +107,24 @@ function layout() {
   boardCv.style.height = cssH + 'px';
   boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const padX = 18;
-  const houseY = 72;
-  const distY = cssH * 0.50;
-  const plantY = cssH - 58;
+  const padX = 16;
+  const houseY = Math.max(132, Math.round(cssH * 0.30));
+  const plantY = cssH - 52;
+  const distY = Math.round((houseY + plantY) / 2);
   const houses = [];
   const dists = [];
   const plants = [];
-  for (let i = 0; i < HOUSES; i++) {
-    houses.push({ x: padX + ((cssW - padX * 2) * (i + 0.5)) / HOUSES, y: houseY });
+  for (let i = 0; i < houseN(); i++) {
+    const kind = game.houseKind[i] || 'house';
+    const spec = houseSpec(kind);
+    const x = padX + ((cssW - padX * 2) * (i + 0.5)) / houseN();
+    houses.push({ x, y: houseY, kind, top: houseY - spec.body - spec.roof, w: spec.w });
   }
-  for (let i = 0; i < DISTS; i++) {
-    dists.push({ x: padX + 28 + ((cssW - padX * 2 - 56) * (i + 0.5)) / DISTS, y: distY });
+  for (let i = 0; i < distN(); i++) {
+    dists.push({ x: padX + 30 + ((cssW - padX * 2 - 60) * (i + 0.5)) / distN(), y: distY });
   }
-  for (let i = 0; i < PLANTS; i++) {
-    plants.push({ x: padX + ((cssW - padX * 2) * (i + 0.5)) / PLANTS, y: plantY });
+  for (let i = 0; i < plantN(); i++) {
+    plants.push({ x: padX + ((cssW - padX * 2) * (i + 0.5)) / plantN(), y: plantY });
   }
   metrics = { cssW, cssH, houses, dists, plants };
 }
@@ -107,18 +135,21 @@ function cablePath(x1, y1, x2, y2, seed) {
   const sway = (rng() - 0.5) * span;
   const sway2 = (rng() - 0.5) * span;
   const mid = (y1 + y2) / 2;
-  const lift = 36 + rng() * 50;
-  return { x1, y1, c1x: x1 + sway, c1y: mid - lift, c2x: x2 + sway2, c2y: mid + lift, x2, y2 };
+  const lift = 28 + rng() * 42;
+  const clampX = (v) => Math.max(10, Math.min(metrics.cssW - 10, v));
+  return { x1, y1, c1x: clampX(x1 + sway), c1y: mid - lift, c2x: clampX(x2 + sway2), c2y: mid + lift, x2, y2 };
 }
 
-function strokeCable(path, color, width) {
+function strokeCable(path, color, width, dashed) {
   boardCtx.beginPath();
   boardCtx.moveTo(path.x1, path.y1);
   boardCtx.bezierCurveTo(path.c1x, path.c1y, path.c2x, path.c2y, path.x2, path.y2);
   boardCtx.strokeStyle = color;
   boardCtx.lineWidth = width;
   boardCtx.lineCap = 'round';
+  boardCtx.setLineDash(dashed ? [7, 6] : []);
   boardCtx.stroke();
+  boardCtx.setLineDash([]);
 }
 
 function nodeHit(list, x, y, r) {
@@ -128,6 +159,18 @@ function nodeHit(list, x, y, r) {
     const d = Math.hypot(list[i].x - x, list[i].y - y);
     if (d <= bestD) { bestD = d; best = i; }
   }
+  return best;
+}
+
+function houseHit(x, y) {
+  let best = -1;
+  let bestD = 1e9;
+  metrics.houses.forEach((h, i) => {
+    if (Math.abs(x - h.x) > h.w / 2 + 8) return;
+    if (y < h.top - 18 || y > h.y + 10) return;
+    const d = Math.abs(x - h.x) + Math.abs(y - (h.top + h.y) / 2) * 0.15;
+    if (d < bestD) { bestD = d; best = i; }
+  });
   return best;
 }
 
@@ -154,71 +197,123 @@ function drawBadge(x, y, text, fill, ink) {
   boardCtx.textBaseline = 'alphabetic';
 }
 
-function drawHouse(p, light, hot) {
-  const glow = Math.max(0, Math.min(1, light / 6));
+function drawWindows(x, y, cols, rows, gapX, gapY, w, h, light, glow) {
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      boardCtx.fillStyle = light <= 0.05 ? '#1f2937' : `rgba(255, 214, 90, ${0.28 + glow * 0.7})`;
+      boardCtx.fillRect(x + c * gapX, y + r * gapY, w, h);
+    }
+  }
+}
+
+function drawHouse(p, share, hot) {
+  const light = share;
+  const glow = Math.max(0, Math.min(1, share / 100));
+  const spec = houseSpec(p.kind);
   boardCtx.save();
   boardCtx.translate(p.x, p.y);
-  boardCtx.fillStyle = hot ? '#475569' : '#334155';
   boardCtx.strokeStyle = '#0b1020';
   boardCtx.lineWidth = 2;
-  boardCtx.beginPath();
-  boardCtx.rect(-16, -18, 32, 34);
-  boardCtx.fill();
-  boardCtx.stroke();
-  boardCtx.beginPath();
-  boardCtx.moveTo(-18, -18);
-  boardCtx.lineTo(0, -30);
-  boardCtx.lineTo(18, -18);
-  boardCtx.closePath();
-  boardCtx.fillStyle = '#1e293b';
-  boardCtx.fill();
-  boardCtx.stroke();
-  for (let r = 0; r < 2; r++) {
-    for (let c = 0; c < 2; c++) {
-      boardCtx.fillStyle = light <= 0.05 ? '#1f2937' : `rgba(255, 214, 90, ${0.25 + glow * 0.7})`;
-      boardCtx.fillRect(-11 + c * 12, -12 + r * 12, 9, 8);
-    }
+  boardCtx.fillStyle = hot ? '#475569' : '#334155';
+  if (p.kind === 'house') {
+    boardCtx.beginPath();
+    boardCtx.rect(-spec.w / 2, -spec.body, spec.w, spec.body);
+    boardCtx.fill();
+    boardCtx.stroke();
+    boardCtx.beginPath();
+    boardCtx.moveTo(-spec.w / 2 - 2, -spec.body);
+    boardCtx.lineTo(0, -spec.body - spec.roof);
+    boardCtx.lineTo(spec.w / 2 + 2, -spec.body);
+    boardCtx.closePath();
+    boardCtx.fillStyle = '#1e293b';
+    boardCtx.fill();
+    boardCtx.stroke();
+    drawWindows(-10, -20, 2, 2, 11, 10, 8, 7, light, glow);
+  } else if (p.kind === 'block') {
+    boardCtx.beginPath();
+    boardCtx.rect(-spec.w / 2, -spec.body, spec.w, spec.body);
+    boardCtx.fill();
+    boardCtx.stroke();
+    boardCtx.fillStyle = '#1e293b';
+    boardCtx.fillRect(-spec.w / 2, -spec.body, spec.w, 5);
+    drawWindows(-9, -44, 2, 5, 10, 8, 7, 5, light, glow);
+  } else {
+    boardCtx.beginPath();
+    boardCtx.rect(-spec.w / 2, -spec.body, spec.w, spec.body);
+    boardCtx.fill();
+    boardCtx.stroke();
+    boardCtx.fillStyle = '#0f172a';
+    boardCtx.fillRect(-2, -spec.body - spec.roof, 4, spec.roof);
+    drawWindows(-7, -68, 2, 8, 8, 8, 5, 5, light, glow);
   }
   boardCtx.restore();
 }
 
-function drawDist(p, on, input, hot) {
+function drawCross(x, y, s) {
+  boardCtx.strokeStyle = '#fecaca';
+  boardCtx.lineWidth = 3;
+  boardCtx.beginPath();
+  boardCtx.moveTo(x - s, y - s);
+  boardCtx.lineTo(x + s, y + s);
+  boardCtx.moveTo(x + s, y - s);
+  boardCtx.lineTo(x - s, y + s);
+  boardCtx.stroke();
+}
+
+function drawDist(p, on, full, hot) {
   boardCtx.save();
   boardCtx.translate(p.x, p.y);
-  boardCtx.fillStyle = on ? (hot ? '#64748b' : '#475569') : '#1f2937';
-  boardCtx.strokeStyle = '#0b1020';
-  boardCtx.lineWidth = 2;
+  boardCtx.fillStyle = !on ? '#7f1d1d' : full ? '#9a3412' : (hot ? '#64748b' : '#475569');
+  boardCtx.strokeStyle = !on ? '#fecaca' : '#0b1020';
+  boardCtx.lineWidth = !on ? 3 : 2;
   boardCtx.beginPath();
-  boardCtx.roundRect(-24, -18, 48, 36, 6);
+  boardCtx.roundRect(-26, -20, 52, 40, 6);
   boardCtx.fill();
   boardCtx.stroke();
-  boardCtx.strokeStyle = on ? '#ffe566' : '#64748b';
-  boardCtx.beginPath();
-  boardCtx.arc(-8, 0, 7, 0, Math.PI * 2);
-  boardCtx.arc(8, 0, 7, 0, Math.PI * 2);
-  boardCtx.stroke();
+  if (on) {
+    boardCtx.strokeStyle = '#ffe566';
+    boardCtx.beginPath();
+    boardCtx.arc(-10, -2, 6, 0, Math.PI * 2);
+    boardCtx.arc(10, -2, 6, 0, Math.PI * 2);
+    boardCtx.stroke();
+  } else {
+    drawCross(0, 0, 11);
+  }
   boardCtx.restore();
 }
 
 function drawPlant(p, out, hot) {
   boardCtx.save();
   boardCtx.translate(p.x, p.y);
-  const fill = out <= 0 ? '#1f2937' : out < 6 ? '#7c5a12' : '#3f4d3a';
-  boardCtx.fillStyle = hot ? '#ffe566' : fill;
-  boardCtx.strokeStyle = '#0b1020';
-  boardCtx.lineWidth = 2;
+  const dead = out <= 0;
+  const half = out > 0 && out < PLANT_FULL;
+  const fill = dead ? '#7f1d1d' : half ? '#b45309' : '#3f4d3a';
+  boardCtx.fillStyle = hot && !dead ? '#ffe566' : fill;
+  boardCtx.strokeStyle = dead ? '#fecaca' : '#0b1020';
+  boardCtx.lineWidth = dead ? 3 : 2;
   boardCtx.fillRect(-20, -16, 40, 28);
   boardCtx.strokeRect(-20, -16, 40, 28);
   boardCtx.fillRect(-8, -30, 16, 14);
   boardCtx.strokeRect(-8, -30, 16, 14);
-  boardCtx.fillStyle = hot ? '#121821' : '#f8fafc';
-  boardCtx.font = '900 12px system-ui,sans-serif';
-  boardCtx.textAlign = 'center';
-  boardCtx.fillText(String(out), 0, 3);
+  if (dead) drawCross(0, -2, 10);
+  else {
+    if (half) {
+      boardCtx.strokeStyle = '#fde68a';
+      boardCtx.lineWidth = 2;
+      boardCtx.beginPath();
+      boardCtx.moveTo(-14, 8);
+      boardCtx.lineTo(12, -12);
+      boardCtx.stroke();
+    }
+    boardCtx.fillStyle = hot ? '#121821' : '#f8fafc';
+    boardCtx.font = '900 12px system-ui,sans-serif';
+    boardCtx.textAlign = 'center';
+    boardCtx.fillText(String(out), 0, 4);
+  }
   boardCtx.restore();
 }
 
-function related(kind, index) {
+function related() {
   const set = { plants: new Set(), dists: new Set(), houses: new Set() };
   if (!focus && !drag) return set;
   const src = drag || focus;
@@ -241,46 +336,52 @@ function related(kind, index) {
 }
 
 function draw() {
-  if (!metrics) layout();
+  if (!metrics || metrics.houses.length !== houseN() || metrics.dists.length !== distN() || metrics.plants.length !== plantN()) layout();
   const c = compute(game);
   const hot = related();
+  const cap = cableLimit(game);
   boardCtx.clearRect(0, 0, metrics.cssW, metrics.cssH);
   boardCtx.fillStyle = '#0d1420';
   boardCtx.fillRect(0, 0, metrics.cssW, metrics.cssH);
 
-  for (let p = 0; p < PLANTS; p++) {
+  for (let p = 0; p < plantN(); p++) {
     const d = game.plantTo[p];
-    const live = game.plantOut[p] > 0 && game.distOn[d];
+    const broken = game.plantOut[p] <= 0 || !game.distOn[d];
     const lit = hot.plants.has(p) || hot.dists.has(d);
-    const path = cablePath(metrics.plants[p].x, metrics.plants[p].y - 32, metrics.dists[d].x, metrics.dists[d].y + 18, 10 + p);
-    strokeCable(path, lit ? '#ffe566' : live ? '#d6a15a' : '#4b5568', lit ? 4 : 2.3);
+    const path = cablePath(metrics.plants[p].x, metrics.plants[p].y - 32, metrics.dists[d].x, metrics.dists[d].y + 20, 10 + p);
+    strokeCable(path, lit ? '#ffe566' : broken ? '#6b7280' : '#d6a15a', lit ? 4 : 2.3, broken);
   }
-  for (let h = 0; h < HOUSES; h++) {
+  for (let h = 0; h < houseN(); h++) {
     const d = game.houseTo[h];
-    const live = game.distOn[d] && c.houseLight[h] > 0;
+    const broken = !game.distOn[d] || c.houseShare[h] <= 0;
     const lit = hot.houses.has(h) || hot.dists.has(d);
-    const path = cablePath(metrics.dists[d].x, metrics.dists[d].y - 18, metrics.houses[h].x, metrics.houses[h].y + 16, 40 + h);
-    strokeCable(path, lit ? '#ffe566' : live ? '#d6a15a' : '#4b5568', lit ? 4 : 2.3);
+    const path = cablePath(metrics.dists[d].x, metrics.dists[d].y - 20, metrics.houses[h].x, metrics.houses[h].y + 8, 40 + h);
+    strokeCable(path, lit ? '#ffe566' : broken ? '#6b7280' : '#d6a15a', lit ? 4 : 2.3, broken);
   }
   if (drag) {
     const from = drag.kind === 'plant' ? metrics.plants[drag.index] : metrics.houses[drag.index];
-    const y1 = drag.kind === 'plant' ? from.y - 32 : from.y + 16;
+    const y1 = drag.kind === 'plant' ? from.y - 32 : from.y + 8;
     strokeCable({
       x1: from.x, y1, c1x: from.x, c1y: (y1 + drag.y) / 2, c2x: drag.x, c2y: (y1 + drag.y) / 2, x2: drag.x, y2: drag.y,
-    }, '#ffe566', 4.2);
+    }, '#ffe566', 4.2, false);
   }
 
-  metrics.houses.forEach((p, i) => drawHouse(p, c.houseLight[i], hot.houses.has(i)));
-  metrics.dists.forEach((p, i) => drawDist(p, game.distOn[i], c.distIn[i], hot.dists.has(i) || (drag && drag.over === i)));
+  metrics.houses.forEach((p, i) => drawHouse(p, c.houseShare[i], hot.houses.has(i)));
+  metrics.dists.forEach((p, i) => {
+    const full = game.distOn[i] && cableCount(game, i) >= cap;
+    drawDist(p, game.distOn[i], full, hot.dists.has(i) || (drag && drag.over === i));
+  });
   metrics.plants.forEach((p, i) => drawPlant(p, game.plantOut[i], hot.plants.has(i)));
 
   metrics.houses.forEach((p, i) => {
-    const light = c.houseLight[i];
-    drawBadge(p.x, p.y - 42, fmtLight(light), light > 0.05 ? '#ffe566' : '#334155', light > 0.05 ? '#121821' : '#e2e8f0');
+    const share = c.houseShare[i];
+    drawBadge(p.x, p.top - 12, fmtShare(share), share > 0 ? '#ffe566' : '#334155', share > 0 ? '#121821' : '#e2e8f0');
   });
   metrics.dists.forEach((p, i) => {
     const on = game.distOn[i];
-    drawBadge(p.x, p.y, on ? fmtLight(c.distIn[i]) : '—', on ? '#121821' : '#0b1020', '#f8fafc');
+    const load = cableCount(game, i);
+    drawBadge(p.x, p.y - 1, on ? fmtLight(c.distIn[i]) : 'X', on ? '#121821' : '#450a0a', on ? '#f8fafc' : '#fecaca');
+    drawBadge(p.x, p.y + 28, on ? `${load}/${cap}` : '0', on && load >= cap ? '#9a3412' : '#1a2230', '#f8fafc');
   });
 }
 
@@ -289,24 +390,26 @@ function updateHud() {
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
   document.title = LL.title + ' · One Day in Kyiv';
   $('lang').textContent = lang.toUpperCase();
-  $('waveLbl').textContent = LL.wave;
+  $('waveLbl').textContent = LL.level;
   $('powLbl').textContent = LL.power;
   $('sprLbl').textContent = LL.spread;
   $('alertBar').textContent = LL.alert;
-  $('alarmBtn').textContent = LL.alarm;
+  $('alarmBtn').textContent = LL.began;
   $('nextBtn').textContent = LL.next;
+  $('blackoutWord').textContent = LL.alarmWord;
   const c = compute(game);
-  $('waveVal').textContent = `${game.wave}/${WAVES.length}`;
+  $('waveVal').textContent = String(game.level);
   $('powVal').textContent = fmtLight(c.plantTotal);
-  $('sprVal').textContent = fmtLight(c.spread);
-  $('alertBar').classList.toggle('show', game.phase === 'repair');
+  $('sprVal').textContent = String(c.spread);
+  $('alertBar').classList.toggle('show', game.phase === 'repair' || game.phase === 'alert');
   const balanced = isBalanced(game);
   $('alarmBtn').disabled = !(running && game.phase === 'calm');
   $('nextBtn').disabled = !(running && game.phase === 'repair' && balanced);
   if (!running) $('hint').textContent = LL.hintCalm;
+  else if (game.phase === 'alert') $('hint').textContent = LL.hintAlert;
   else if (game.phase === 'calm') $('hint').textContent = LL.hintCalm;
   else if (game.phase === 'won') $('hint').textContent = LL.hintWin;
-  else if (!running && overlayMode === 'win') $('hint').textContent = LL.hintWin;
+  else if (fullHint) $('hint').textContent = LL.hintFull;
   else if (balanced) $('hint').textContent = LL.hintReady;
   else $('hint').textContent = LL.hintRepair;
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
@@ -320,12 +423,11 @@ function showOverlay() {
     $('oBody').textContent = LL.startB;
     $('oBtn').textContent = LL.go;
   } else {
-    $('oTitle').textContent = LL.win;
-    $('oBody').textContent = LL.winB(balances);
-    $('oBtn').textContent = LL.again;
+    $('oTitle').textContent = LL.won;
+    $('oBody').textContent = LL.wonB(nights);
+    $('oBtn').textContent = LL.nextDistrict;
   }
-  const ended = overlayMode === 'win';
-  if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(ended);
+  if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
   if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(true);
 }
 
@@ -340,75 +442,85 @@ function playAlert() {
   else airAlert.play().catch(() => {});
 }
 
-function logStats() {
-  if (statsLogged) return;
-  statsLogged = true;
-  if (window.KyivStats) KyivStats.add('dispatch', { nights: 1, balances });
+function logNight() {
+  if (window.KyivStats) KyivStats.add('dispatch', { nights: 1 });
 }
 
-function revealWin() {
-  overlayMode = 'win';
-  showOverlay();
-  updateHud();
-}
-
-function finishWin() {
-  running = false;
-  logStats();
-  hideOverlay();
-  updateHud();
-  draw();
-  if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealWin });
-  else revealWin();
+function showBlackout(on) {
+  $('blackout').classList.toggle('show', on);
 }
 
 function resetGame() {
   if (window.KyivResultHold) KyivResultHold.hide();
-  statsLogged = false;
-  balances = 0;
+  clearTimeout(alertTimer);
+  nights = 0;
   game = createGame();
   drag = null;
   focus = null;
+  fullHint = false;
   running = true;
+  showBlackout(false);
   hideOverlay();
+  layout();
+  updateHud();
+  draw();
+}
+
+function finishAlert() {
+  if (game.phase !== 'alert') return;
+  clearTimeout(alertTimer);
+  alertTimer = 0;
+  startAlarm(game);
+  showBlackout(false);
   updateHud();
   draw();
 }
 
 function beginAlarm() {
   if (!running || game.phase !== 'calm') return;
-  startAlarm(game);
+  game.phase = 'alert';
+  drag = null;
+  focus = null;
   playAlert();
+  showBlackout(true);
   updateHud();
   draw();
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(finishAlert, ALERT_MS);
 }
 
 function goNext() {
   if (!running || game.phase !== 'repair' || !isBalanced(game)) return;
-  balances += 1;
-  advanceWave(game);
-  if (game.phase === 'won') {
-    updateHud();
-    draw();
-    finishWin();
-    return;
-  }
-  playAlert();
+  nights += 1;
+  logNight();
+  game.phase = 'won';
+  overlayMode = 'level';
+  updateHud();
+  draw();
+  showOverlay();
+}
+
+function startNextDistrict() {
+  game = nextLevel(game);
+  drag = null;
+  focus = null;
+  fullHint = false;
+  overlayMode = 'play';
+  running = true;
+  hideOverlay();
+  layout();
   updateHud();
   draw();
 }
 
 function onPointerDown(e) {
-  if (!running || overlayMode !== 'play') return;
+  if (!running || overlayMode !== 'play' || game.phase === 'alert' || game.phase === 'won') return;
   e.preventDefault();
   boardCv.setPointerCapture(e.pointerId);
   const pos = eventPos(e);
-  let hi = nodeHit(metrics.houses, pos.x, pos.y, 26);
-  if (hi < 0) {
-    hi = metrics.houses.findIndex((h) => Math.abs(pos.x - h.x) <= 16 && pos.y >= h.y - 52 && pos.y <= h.y - 32);
-  }
+  const hi = houseHit(pos.x, pos.y);
   const pi = nodeHit(metrics.plants, pos.x, pos.y, 28);
-  const di = nodeHit(metrics.dists, pos.x, pos.y, 30);
+  const di = nodeHit(metrics.dists, pos.x, pos.y, 32);
   if (hi >= 0) {
     drag = { kind: 'house', index: hi, x: pos.x, y: pos.y, over: -1 };
     focus = { kind: 'house', index: hi };
@@ -439,9 +551,10 @@ function onPointerUp(e) {
   if (!drag) return;
   const pos = eventPos(e);
   const di = nodeHit(metrics.dists, pos.x, pos.y, 36);
+  fullHint = false;
   if (di >= 0) {
-    if (drag.kind === 'house') setHouseDist(game, drag.index, di);
-    else setPlantDist(game, drag.index, di);
+    const ok = drag.kind === 'house' ? setHouseDist(game, drag.index, di) : setPlantDist(game, drag.index, di);
+    if (!ok && game.distOn[di]) fullHint = true;
   }
   drag = null;
   updateHud();
@@ -450,7 +563,6 @@ function onPointerUp(e) {
 
 function applyLang() {
   updateHud();
-  if (window.KyivResultHold) KyivResultHold.setLang(lang);
   if (!$('overlay').classList.contains('hidden')) showOverlay();
   draw();
 }
@@ -461,8 +573,11 @@ $('lang').onclick = () => {
   applyLang();
 };
 $('oBtn').onclick = () => {
-  overlayMode = 'play';
-  resetGame();
+  if (overlayMode === 'level') startNextDistrict();
+  else {
+    overlayMode = 'play';
+    resetGame();
+  }
 };
 $('alarmBtn').onclick = beginAlarm;
 $('nextBtn').onclick = goNext;
@@ -480,10 +595,12 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 
 window.__dispatch = {
-  state: () => ({ running, overlayMode, balances, game: cloneState(game), lights: compute(game) }),
+  state: () => ({ running, overlayMode, nights, game: cloneState(game), lights: compute(game) }),
   start: () => { overlayMode = 'play'; resetGame(); },
   alarm: beginAlarm,
+  finishAlert,
   next: goNext,
+  nextDistrict: startNextDistrict,
   setPlant: (p, d) => { setPlantDist(game, p, d); updateHud(); draw(); },
   setHouse: (h, d) => { setHouseDist(game, h, d); updateHud(); draw(); },
   solve: async () => {
