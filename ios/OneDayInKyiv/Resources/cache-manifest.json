@@ -1,5 +1,5 @@
 {
-  "version": 43,
+  "version": 47,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -11,6 +11,7 @@
     "dispatch/game.js",
     "dispatch/index.html",
     "dispatch/logic.mjs",
+    "dispatch/worker.mjs",
     "coloring/map.json",
     "commute/game.js",
     "commute/index.html",

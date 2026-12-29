@@ -1,6 +1,6 @@
 /* One Day in Kyiv — «Диспетчерська»: one random district per night. */
 import {
-  PLANT_FULL, createGame, nextLevel, compute, isBalanced,
+  createGame, nextLevel, nextDistrictSeed, compute, isBalanced,
   setPlantDist, setHouseDist, startAlarm, cloneState, rngFor,
   powerLimit, canSolve,
 } from './logic.mjs';
@@ -19,7 +19,7 @@ const T = {
     began: 'Почали',
     next: 'Далі',
     start: 'Диспетчерська',
-    startB: 'Район щоночі інший: 2–4 станції, 2–4 розподільники, 4–6 будинків. Приватний дім бере 2, пʼятиповерхівка 4, висотка 6. Розподільник ділить потужність за цією нормою, а на будинку видно частку норми у відсотках. Частки мають зійтися в межах 10%. На розподільнику видно навантаження і межу. Поки живий ще один розподільник, один ящик не може взяти всю потужність і не може заживити всі будинки. Тисни «Почали» — буде тривога, і розклад зміниться.',
+    startB: 'Перші два райони менші: 2–4 станції, 2–4 розподільники, 4–6 будинків. Далі район більший: 4–6 станцій, 4–6 розподільників, 8–12 будинків у два ряди ялинкою. Наступний район готується заздалегідь, поки ти розбираєш поточний. Після тривоги лишається щонайменше два розподільники. Станція дає 2, 4, 5 або 6. Приватному дому треба 2, пʼятиповерхівці 4, висотці 10. Розподільник ділить потужність порівну між своїми будинками, а відсоток — це скільки будинок отримав від своєї потреби. 1 приватному дому це 50%, висотці — 10%. Ці частки мають зійтися в межах 10%. На розподільнику видно навантаження і межу. Поки живий ще один розподільник, один ящик не може взяти всю потужність і не може заживити всі будинки. Тисни «Почали» — буде тривога, і розклад зміниться.',
     go: 'Грати',
     won: 'Ніч пережита',
     wonB: (n) => `Район знову зі світлом. Пережитих ночей: ${n}.`,
@@ -43,7 +43,7 @@ const T = {
     began: 'Started',
     next: 'Next',
     start: 'Dispatch desk',
-    startB: 'Each night is a different district: 2–4 plants, 2–4 distributors, 4–6 buildings. A private house needs 2, a five-story block 4, a tower 6. A distributor splits power by that norm, and each building shows its share of the norm as a percent. The shares must meet within 10%. Each distributor shows its load and its limit. While another distributor is live, one box cannot take all the power and cannot feed every house. Press Started: the alert hits, and the layout changes.',
+    startB: 'The first two districts are smaller: 2–4 plants, 2–4 distributors, 4–6 buildings. Later districts are larger: 4–6 plants, 4–6 distributors, 8–12 buildings in two staggered rows. The next district is prepared in advance while you solve the current one. An alert always leaves at least two distributors. A plant gives 2, 4, 5, or 6. A private house needs 2, a five-story block 4, a tower 10. A distributor splits its power equally among its houses, and the percent is what that house received against what it needs. 1 to a private house is 50%, and 1 to a tower is 10%. Those shares must meet within 10%. Each distributor shows its load and its limit. While another distributor is live, one box cannot take all the power and cannot feed every house. Press Started: the alert hits, and the layout changes.',
     go: 'Play',
     won: 'Night survived',
     wonB: (n) => `The district has light again. Nights survived: ${n}.`,
@@ -73,6 +73,12 @@ let lang = localStorage.getItem(LANG_KEY) || localStorage.getItem('menu-lang') |
 let overlayMode = 'start';
 let running = false;
 let game = createGame();
+let districtWorker = null;
+let districtJob = 0;
+const districtWaiters = new Map();
+const readyDistricts = new Map();
+let prefetchChain = Promise.resolve();
+let advancing = false;
 let metrics = null;
 let drag = null;
 let focus = null;
@@ -114,20 +120,39 @@ function layout() {
   boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const padX = 16;
-  const houseY = Math.max(132, Math.round(cssH * 0.30));
-  const plantY = cssH - 52;
-  const distY = Math.round((houseY + plantY) / 2);
+  const plantY = cssH - 46;
+  const backN = Math.ceil(houseN() / 2);
+  const frontN = houseN() - backN;
+  const backY = Math.max(124, Math.round(cssH * 0.26));
+  const frontY = Math.min(plantY - 176, backY + 132);
+  const distTop = frontY + 42;
+  const distBot = Math.max(distTop + 62, plantY - 74);
   const houses = [];
   const dists = [];
   const plants = [];
-  for (let i = 0; i < houseN(); i++) {
-    const kind = game.houseKind[i] || 'house';
-    const spec = houseSpec(kind);
-    const x = padX + ((cssW - padX * 2) * (i + 0.5)) / houseN();
-    houses.push({ x, y: houseY, kind, top: houseY - spec.body - spec.roof, w: spec.w });
-  }
+  const placeRow = (start, count, y, slots, origin) => {
+    const step = (cssW - padX * 2) / slots;
+    for (let i = 0; i < count; i++) {
+      const index = start + i;
+      const kind = game.houseKind[index] || 'house';
+      const spec = houseSpec(kind);
+      const x = padX + step * (origin + i + 0.5);
+      houses[index] = { x, y, kind, top: y - spec.body - spec.roof, w: spec.w };
+    }
+  };
+  const rowSlots = Math.max(backN, frontN) + 0.5;
+  placeRow(0, backN, backY, rowSlots, 0);
+  placeRow(backN, frontN, frontY, rowSlots, 0.5);
+  const distRows = distN() > 3 ? 2 : 1;
+  const topDistN = distRows === 2 ? Math.ceil(distN() / 2) : distN();
+  const botDistN = distN() - topDistN;
   for (let i = 0; i < distN(); i++) {
-    dists.push({ x: padX + 30 + ((cssW - padX * 2 - 60) * (i + 0.5)) / distN(), y: distY });
+    const top = i < topDistN;
+    const count = top ? topDistN : botDistN;
+    const slot = top ? i : i - topDistN;
+    const shift = top || botDistN === topDistN ? 0 : ((cssW - padX * 2) / Math.max(1, topDistN)) * 0.5;
+    const x = padX + 28 + ((cssW - padX * 2 - 56) * (slot + 0.5)) / count + shift;
+    dists.push({ x: Math.max(28, Math.min(cssW - 28, x)), y: top ? distTop : distBot });
   }
   for (let i = 0; i < plantN(); i++) {
     plants.push({ x: padX + ((cssW - padX * 2) * (i + 0.5)) / plantN(), y: plantY });
@@ -288,11 +313,11 @@ function drawDist(p, on, over, hot) {
   boardCtx.restore();
 }
 
-function drawPlant(p, out, hot) {
+function drawPlant(p, out, cap, hot) {
   boardCtx.save();
   boardCtx.translate(p.x, p.y);
   const dead = out <= 0;
-  const half = out > 0 && out < PLANT_FULL;
+  const half = out > 0 && out < cap;
   const fill = dead ? '#7f1d1d' : half ? '#b45309' : '#3f4d3a';
   boardCtx.fillStyle = hot && !dead ? '#ffe566' : fill;
   boardCtx.strokeStyle = dead ? '#fecaca' : '#0b1020';
@@ -372,15 +397,18 @@ function draw() {
     }, '#ffe566', 4.2, false);
   }
 
-  metrics.houses.forEach((p, i) => drawHouse(p, c.houseShare[i], hot.houses.has(i)));
+  metrics.houses
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => a.p.y - b.p.y)
+    .forEach(({ p, i }) => drawHouse(p, c.houseShare[i], hot.houses.has(i)));
   metrics.dists.forEach((p, i) => {
     drawDist(p, game.distOn[i], c.distOver[i], hot.dists.has(i) || (drag && drag.over === i));
   });
-  metrics.plants.forEach((p, i) => drawPlant(p, game.plantOut[i], hot.plants.has(i)));
+  metrics.plants.forEach((p, i) => drawPlant(p, game.plantOut[i], (game.plantCap || game.plantOut)[i], hot.plants.has(i)));
 
   metrics.houses.forEach((p, i) => {
     const share = c.houseShare[i];
-    drawBadge(p.x, p.top - 12, fmtShare(share), share > 0 ? '#ffe566' : '#334155', share > 0 ? '#121821' : '#e2e8f0');
+    drawBadge(p.x, p.top - 16, fmtShare(share), share > 0 ? '#ffe566' : '#334155', share > 0 ? '#121821' : '#e2e8f0');
   });
   metrics.dists.forEach((p, i) => {
     const on = game.distOn[i];
@@ -459,13 +487,71 @@ function showBlackout(on) {
   $('blackout').classList.toggle('show', on);
 }
 
+function districtKey(level, seed) {
+  return level + ':' + (seed >>> 0);
+}
+
+function ensureDistrictWorker() {
+  if (districtWorker || typeof Worker === 'undefined') return districtWorker;
+  try {
+    districtWorker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
+    districtWorker.onmessage = (event) => {
+      const waiter = districtWaiters.get(event.data.id);
+      if (!waiter) return;
+      districtWaiters.delete(event.data.id);
+      waiter(event.data.state);
+    };
+    districtWorker.onerror = () => {
+      for (const resolve of districtWaiters.values()) resolve(null);
+      districtWaiters.clear();
+      districtWorker = null;
+    };
+  } catch {
+    districtWorker = null;
+  }
+  return districtWorker;
+}
+
+function requestDistrict(seed, level) {
+  const key = districtKey(level, seed);
+  if (readyDistricts.has(key)) return readyDistricts.get(key);
+  const worker = ensureDistrictWorker();
+  const pending = new Promise((resolve) => {
+    if (!worker) {
+      resolve(createGame(seed, level));
+      return;
+    }
+    const id = ++districtJob;
+    districtWaiters.set(id, resolve);
+    worker.postMessage({ id, seed, level });
+  }).then((state) => {
+    const ready = state || createGame(seed, level);
+    readyDistricts.set(key, Promise.resolve(ready));
+    return ready;
+  });
+  readyDistricts.set(key, pending);
+  return pending;
+}
+
+function prefetchFrom(state, depth = 2) {
+  let cursor = Promise.resolve(state);
+  for (let i = 0; i < depth; i++) {
+    cursor = cursor.then((cur) => requestDistrict(nextDistrictSeed(cur), (cur.level | 0) + 1));
+  }
+  prefetchChain = cursor.catch(() => {});
+  return cursor;
+}
+
 function resetGame() {
   if (window.KyivResultHold) KyivResultHold.hide();
   clearTimeout(alertTimer);
   clearTimeout(titleTimer);
   pendingHit = null;
   nights = 0;
+  advancing = false;
+  readyDistricts.clear();
   game = createGame();
+  prefetchFrom(game);
   drag = null;
   focus = null;
   fullHint = '';
@@ -492,7 +578,7 @@ function finishAlert() {
     startAlarm(game);
   }
   if (game.phase === 'repair' && !canSolve(game)) {
-    game.plantOut = game.plantOut.map(() => PLANT_FULL);
+    game.plantOut = (game.plantCap || game.plantOut).slice();
     game.distOn = game.distOn.map(() => true);
     game.phase = 'calm';
   }
@@ -510,6 +596,8 @@ function beginAlarm() {
     if (startAlarm(trial) && canSolve(trial)) preview = trial;
     else {
       game = createGame(undefined, game.level);
+      readyDistricts.clear();
+      prefetchFrom(game);
       layout();
     }
   }
@@ -539,16 +627,25 @@ function goNext() {
   titleTimer = setTimeout(startNextDistrict, TITLE_MS);
 }
 
-function startNextDistrict() {
-  if (overlayMode !== 'level') return;
+async function startNextDistrict() {
+  if (overlayMode !== 'level' || advancing) return;
+  advancing = true;
   clearTimeout(titleTimer);
   titleTimer = 0;
-  game = nextLevel(game);
+  const seed = nextDistrictSeed(game);
+  const level = (game.level | 0) + 1;
+  try {
+    game = await requestDistrict(seed, level);
+  } catch {
+    game = nextLevel(game);
+  }
+  prefetchFrom(game);
   drag = null;
   focus = null;
   fullHint = '';
   overlayMode = 'play';
   running = true;
+  advancing = false;
   hideOverlay();
   layout();
   updateHud();
@@ -668,3 +765,4 @@ updateHud();
 showOverlay();
 layout();
 draw();
+prefetchFrom(game);

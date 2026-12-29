@@ -2,9 +2,9 @@
 
 Night dispatcher puzzle for *One Day in Kyiv*.
 
-- Each night is a random district: 2–4 plants, 2–4 distributors, 4–6 buildings.
-- Buildings are a private house (norm 2), a five-story block (norm 4), or a tower (norm 6), standing on one street line.
-- A distributor splits its power in proportion to those norms. Each building shows the share of its norm as a percent.
+- The first two nights are smaller districts: 2–4 plants, 2–4 distributors, 4–6 buildings. Later nights use 4–6 plants, 4–6 distributors, and 8–12 buildings. The next district is generated in the background while the current one is played. An alert never leaves a single distributor. A plant gives 2, 4, 5, or 6.
+- Buildings are a private house (needs 2), a five-story block (needs 4), or a tower (needs 10), standing in two staggered rows.
+- A distributor splits its power equally among its houses. Each building shows received power divided by its own need. 1 is 50% for a private house and 10% for a tower.
 - Cables are tangled on purpose. Tap a node to light its lines.
 - Drag a house or plant onto another live distributor.
 - Each distributor shows incoming power against its limit. While two distributors are live, one box cannot take all the power and cannot feed every house. A rejected cable is an overload.
