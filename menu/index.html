@@ -103,14 +103,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#141c2c;color:#111}
     "metro metro scooter"
     "laundry dishwasher dishwasher"
     "commute commute coloring"
-    "mines tetris merge";
-  grid-template-rows:1.55fr 1fr 1fr 1fr 1fr;
+    "mines tetris merge"
+    "snake snake snake";
+  grid-template-rows:1.4fr .95fr .95fr .95fr .95fr .8fr;
   gap:6px;
   padding:6px;
   background:#fff;
 }
 @media (min-width:700px){
-  .spread{gap:8px;padding:8px;grid-template-rows:1.65fr 1fr 1fr 1fr 1fr}
+  .spread{gap:8px;padding:8px;grid-template-rows:1.5fr 1fr 1fr 1fr 1fr .85fr}
 }
 @media (max-height:640px){
   .spread{gap:4px;padding:4px}
@@ -269,6 +270,15 @@ a.panel[data-id=merge] img{object-position:50% 42%}
 a.panel[data-id=merge] .label{left:4%;right:auto;bottom:8%;top:auto}
 a.panel[data-id=merge] .sfx{left:auto;right:4%;top:8%;bottom:auto;transform:rotate(-10deg);color:#ffef5a}
 
+a.panel[data-id=snake]{
+  grid-area:snake;
+  --poly:polygon(0% 8%,100% 0%,100% 100%,0% 92%);
+  --poly-in:polygon(1.5% 10%,98.5% 2%,98.5% 97.5%,1.5% 90%);
+}
+a.panel[data-id=snake] img{object-position:50% 48%}
+a.panel[data-id=snake] .label{left:4%;bottom:10%;right:auto;top:auto}
+a.panel[data-id=snake] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rotate(8deg);color:#ffe566}
+
 @media (min-width:700px){
   a.panel .label{font-size:15px;max-width:220px;padding:5px 8px;border-width:3px;box-shadow:2px 2px 0 #111}
   a.panel[data-id=dogwalk] .label{max-width:300px;font-size:18px}
@@ -330,6 +340,9 @@ const G=[
   {id:'merge',h:'../merge/',art:'merge',sfx:'ВЖУХ!',bubble:'burst',pts:'0,0 100,12 100,100 0,100',
     ua:['Накопич кіловати','Зливай батарейки до ТЕЦ, лови відключення'],
     en:['Stack the kilowatts','Merge batteries up to the CHP, trap blackouts']},
+  {id:'snake',h:'../snake/',art:'snake',sfx:'ШШШ!',bubble:'caption',pts:'0,10 100,0 100,100 0,90',
+    ua:['Змійка світла','Збирай години зі світлом на графіку черг'],
+    en:['Light snake','Collect powered hours on the queue schedule']},
 ];
 const T={
   ua:{h:'Один день у Києві',sub:'Обери гру!',stats:'Підсумки'},

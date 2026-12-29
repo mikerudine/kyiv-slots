@@ -115,6 +115,13 @@
       ua: function (n) { return 'доїхав кінцевої метро ' + fmt(n) + ' ' + pluralUa(n, 'раз', 'рази', 'разів'); },
       en: function (n) { return 'finished a metro trip ' + fmt(n) + ' time' + (n === 1 ? '' : 's'); },
     },
+    {
+      id: 'snake.lights',
+      game: 'snake',
+      metric: 'lights',
+      ua: function (n) { return 'зібрав ' + fmt(n) + ' ' + pluralUa(n, 'годину', 'години', 'годин') + ' світла змійкою'; },
+      en: function (n) { return 'collected ' + fmt(n) + ' powered hour' + (n === 1 ? '' : 's') + ' with the snake'; },
+    },
   ];
 
   function fmt(n) {

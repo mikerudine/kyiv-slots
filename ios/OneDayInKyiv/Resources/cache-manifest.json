@@ -1,5 +1,5 @@
 {
-  "version": 34,
+  "version": 35,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -46,6 +46,8 @@
     "menu/assets/comic/schedule.webp",
     "menu/assets/comic/scooter-600.webp",
     "menu/assets/comic/scooter.webp",
+    "menu/assets/comic/snake-600.webp",
+    "menu/assets/comic/snake.webp",
     "menu/assets/comic/slots-600.webp",
     "menu/assets/comic/slots.webp",
     "menu/assets/comic/tetris-600.webp",
@@ -75,6 +77,9 @@
     "privacy/index.html",
     "scooter/game.js",
     "scooter/index.html",
+    "snake/game.js",
+    "snake/index.html",
+    "snake/logic.mjs",
     "shared/audio/loop-1.mp3",
     "shared/audio/loop-2.mp3",
     "shared/audio/loop-3.mp3",
