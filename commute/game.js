@@ -567,6 +567,12 @@
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(started && g.over);
     if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(started && g.over);
   }
+  let commuteHoldAck = false;
+  function revealEnd() {
+    commuteHoldAck = true;
+    const L = T[lang];
+    g.won ? overlay(L.win, L.winB(g.t - START, g.money), L.again) : overlay(L.lose, L.loseB(nm(g.at)), L.again);
+  }
   function showEnd() {
     if (!g.statsLogged && window.KyivStats) {
       g.statsLogged = true;
@@ -577,12 +583,15 @@
       }
       KyivStats.add('commute', deltas);
     }
-    const L = T[lang];
-    g.won ? overlay(L.win, L.winB(g.t - START, g.money), L.again) : overlay(L.lose, L.loseB(nm(g.at)), L.again);
+    commuteHoldAck = false;
+    $('overlay').classList.add('hidden');
+    if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
+    if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealEnd });
+    else revealEnd();
   }
   $('fullBtn').onclick = openFull; $('fullClose').onclick = () => $('full').classList.add('hidden');
-  $('oBtn').onclick = () => { $('overlay').classList.add('hidden'); g = newGame(); offer(g); started = true; logStick = true; paused = false; render(); };
-  $('lang').onclick = () => { lang = lang === 'ua' ? 'en' : 'ua'; localStorage.setItem('commute-lang', lang); render(); if (!$('overlay').classList.contains('hidden')) { if (!started) overlay(T[lang].startT, T[lang].startB, T[lang].go); else if (g.over) showEnd(); } };
+  $('oBtn').onclick = () => { commuteHoldAck = false; if (window.KyivResultHold) KyivResultHold.hide(); $('overlay').classList.add('hidden'); g = newGame(); offer(g); started = true; logStick = true; paused = false; render(); };
+  $('lang').onclick = () => { lang = lang === 'ua' ? 'en' : 'ua'; localStorage.setItem('commute-lang', lang); if (window.KyivResultHold) KyivResultHold.setLang(lang); render(); if (!$('overlay').classList.contains('hidden')) { if (!started) overlay(T[lang].startT, T[lang].startB, T[lang].go); else if (g.over) revealEnd(); } };
   $('pauseBtn').onclick = () => { if (!started || g.over) return; paused = !paused; $('pause').classList.toggle('hidden', !paused); $('pauseTxt').textContent = T[lang].pause; render(); };
   $('pause').onclick = () => $('pauseBtn').onclick();
   function checkGraph(rolls) {

@@ -22,7 +22,7 @@ const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
 export const START_LEN = 3;
 export const TICK_START_MS = 210;
 export const TICK_MIN_MS = 80;
-export const TICK_STEP_MS = 6;
+export const TICK_STEP_MS = 10;
 
 export function hourLabel(row) {
   const a0 = String(row).padStart(2, '0');
@@ -38,9 +38,10 @@ export function inBounds(r, c) {
   return r >= 0 && r < ROWS && c >= 0 && c < COLS;
 }
 
-export function tickMs(score) {
-  const n = Math.max(0, score | 0);
-  return Math.max(TICK_MIN_MS, TICK_START_MS - Math.min(TICK_START_MS - TICK_MIN_MS, n * TICK_STEP_MS));
+/** Classic snake: each extra tail cell shortens the step delay. */
+export function tickMs(length) {
+  const grown = Math.max(0, (length | 0) - START_LEN);
+  return Math.max(TICK_MIN_MS, TICK_START_MS - grown * TICK_STEP_MS);
 }
 
 function occupied(snake, skipTail) {

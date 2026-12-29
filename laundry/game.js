@@ -249,11 +249,14 @@ function togglePause() {
 pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
 pauseOverlay.addEventListener('click', () => { if (paused) setPaused(false); });
 
+let laundryResultAck = false;
+
 function syncOverlay() {
   const L = t();
   const s = game.state;
   const overlay = document.getElementById('overlay');
   const stats = document.getElementById('oStats');
+  if (window.KyivResultHold) KyivResultHold.setLang(lang);
   if (s.over) {
     if (!s.statsLogged && window.KyivStats) {
       s.statsLogged = true;
@@ -262,6 +265,22 @@ function syncOverlay() {
         baskets: Math.max(0, s.basketsWashed | 0),
         runs: 1,
       });
+    }
+    if (!laundryResultAck) {
+      overlay.classList.add('hidden');
+      if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
+      if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(false);
+      if (window.KyivResultHold && !KyivResultHold.active()) {
+        KyivResultHold.show({
+          lang,
+          onNext: () => { laundryResultAck = true; syncOverlay(); },
+        });
+      } else if (!window.KyivResultHold) {
+        laundryResultAck = true;
+      } else {
+        return;
+      }
+      if (!laundryResultAck) return;
     }
     overlay.classList.remove('hidden');
     document.getElementById('oTitle').textContent =
@@ -625,10 +644,19 @@ canvas.addEventListener('pointercancel', () => { pointer.down = false; });
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); e.preventDefault(); }
+  if (window.KyivResultHold && KyivResultHold.active()) {
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      document.getElementById('kyivResultHoldBtn')?.click();
+    }
+    return;
+  }
   if (e.code === 'Enter' && !game.state.running) document.getElementById('oBtn').click();
 });
 
 document.getElementById('oBtn').addEventListener('click', () => {
+  laundryResultAck = false;
+  if (window.KyivResultHold) KyivResultHold.hide();
   game.start();
   selected = null;
   busy = false;
@@ -1132,6 +1160,8 @@ window.__laundry = {
     game.setupRound(r);
     game.state.running = true;
     game.state.over = false;
+    laundryResultAck = false;
+    if (window.KyivResultHold) KyivResultHold.hide();
     hideWash();
     busy = false;
     selected = null;

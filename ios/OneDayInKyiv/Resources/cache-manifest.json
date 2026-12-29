@@ -1,5 +1,5 @@
 {
-  "version": 35,
+  "version": 37,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -87,6 +87,8 @@
     "shared/game-nav.js",
     "shared/music.js",
     "shared/no-zoom.js",
+    "shared/result-hold.css",
+    "shared/result-hold.js",
     "shared/stats.js",
     "shared/zsu-donate.css",
     "shared/zsu-donate.js",

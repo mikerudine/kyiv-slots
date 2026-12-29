@@ -221,22 +221,14 @@ function applyLang() {
   $('again').textContent = L.again;
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
   paint();
-  if (!game.over) {
-    // keep overlay text in sync if visible
-  } else {
-    showOver(false);
+  if (window.KyivResultHold) KyivResultHold.setLang(lang);
+  if (game.over && !(window.KyivResultHold && KyivResultHold.active())) {
+    revealOver();
   }
 }
 
-function showOver(animate) {
+function revealOver() {
   const L = T[lang];
-  // Coerce so a bad test hook / NaN never paints "undefined кВт"
-  if (typeof game.score !== 'number' || !Number.isFinite(game.score)) game.score = 0;
-  if (!game.statsLogged && window.KyivStats) {
-    game.statsLogged = true;
-    KyivStats.add('merge', { kw: Math.max(0, Math.round(game.score)), runs: 1 });
-  }
-  best = writeBest(localStorage, BEST_KEY, game.score);
   const unit = lang === 'en' ? 'kW' : 'кВт';
   $('overScore').innerHTML = `${game.score}<small>${unit}</small>`;
   $('overBest').textContent = L.overBest(best);
@@ -245,9 +237,25 @@ function showOver(animate) {
   paint();
 }
 
+function showOver(animate) {
+  // Coerce so a bad test hook / NaN never paints "undefined кВт"
+  if (typeof game.score !== 'number' || !Number.isFinite(game.score)) game.score = 0;
+  if (!game.statsLogged && window.KyivStats) {
+    game.statsLogged = true;
+    KyivStats.add('merge', { kw: Math.max(0, Math.round(game.score)), runs: 1 });
+  }
+  best = writeBest(localStorage, BEST_KEY, game.score);
+  $('overlay').classList.add('hidden');
+  if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
+  paint();
+  if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealOver });
+  else revealOver();
+}
+
 function hideOver() {
   $('overlay').classList.add('hidden');
   if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
+  if (window.KyivResultHold) KyivResultHold.hide();
 }
 
 const sfxMerge = window.KyivSfx && KyivSfx.load

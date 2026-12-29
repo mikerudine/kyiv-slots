@@ -250,12 +250,23 @@
     r.classList.remove('show', 'win', 'lose');
     $('resultTxt').textContent = '';
     if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(false);
+    if (window.KyivResultHold) KyivResultHold.hide();
+  }
+
+  function revealResult(kind) {
+    const L = T[lang];
+    const r = $('result');
+    r.classList.add('show', kind);
+    r.classList.remove(kind === 'win' ? 'lose' : 'win');
+    $('resultTxt').textContent = (kind === 'win' ? L.win : L.lose) + ' — ' + (kind === 'win' ? L.winB : L.loseB);
+    $('resultReplay').textContent = L.again;
+    if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(true);
+    requestAnimationFrame(() => { try { r.scrollIntoView({ block: 'nearest', behavior: 'instant' }); } catch (_) {} });
   }
 
   let statsLogged = false;
 
   function showResult(kind) {
-    const L = T[lang];
     const r = $('result');
     if (!statsLogged && window.KyivStats) {
       statsLogged = true;
@@ -263,13 +274,12 @@
       if (kind === 'win') deltas.wins = 1;
       KyivStats.add('minesweeper', deltas);
     }
-    r.classList.add('show', kind);
-    r.classList.remove(kind === 'win' ? 'lose' : 'win');
-    $('resultTxt').textContent = (kind === 'win' ? L.win : L.lose) + ' — ' + (kind === 'win' ? L.winB : L.loseB);
-    $('resultReplay').textContent = L.again;
-    if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(true);
-    // Ensure result + donate stay reachable without hunting below the fold
-    requestAnimationFrame(() => { try { r.scrollIntoView({ block: 'nearest', behavior: 'instant' }); } catch (_) {} });
+    r.classList.remove('show', 'win', 'lose');
+    if (window.KyivResultHold) {
+      KyivResultHold.show({ lang, onNext: () => revealResult(kind) });
+    } else {
+      revealResult(kind);
+    }
   }
 
   function resetGame() {
@@ -592,7 +602,10 @@
     $('board').querySelectorAll('.cell').forEach((el) => {
       el.setAttribute('aria-label', cellAria(+el.dataset.r, +el.dataset.c));
     });
-    if (over === 'win' || over === 'lose') showResult(over);
+    if (window.KyivResultHold) KyivResultHold.setLang(lang);
+    if ((over === 'win' || over === 'lose') && !(window.KyivResultHold && KyivResultHold.active())) {
+      if ($('result').classList.contains('show')) revealResult(over);
+    }
     if (!$('overlay').classList.contains('hidden')) fillOverlay();
   }
 

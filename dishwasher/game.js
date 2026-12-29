@@ -352,20 +352,12 @@ function showStart() {
   if (zsu) zsu.hidden = true;
 }
 
-function showOver() {
+let dishHoldAck = false;
+
+function revealOver() {
   overlayMode = 'over';
   const L = T[lang];
   const o = outcomeOf(game);
-  if (!game.statsLogged && window.KyivStats) {
-    game.statsLogged = true;
-    KyivStats.add('dishwasher', { dishes: Math.max(0, o.items | 0), runs: 1 });
-  }
-  // Idempotent: language toggle on the over screen must not skip a level.
-  if (o.win && !game.levelAdvanced) {
-    game.levelAdvanced = true;
-    level = (game.level || level) + 1;
-    try { localStorage.setItem(LEVEL_KEY, String(level)); } catch (e) {}
-  }
   $('overlay').classList.remove('hidden');
   $('oTitle').textContent = o.win ? L.winTitle : L.loseTitle;
   $('oBody').textContent = '';
@@ -378,7 +370,41 @@ function showOver() {
   if (zsu) zsu.hidden = false;
 }
 
+function showOver() {
+  overlayMode = 'over';
+  const o = outcomeOf(game);
+  if (!game.statsLogged && window.KyivStats) {
+    game.statsLogged = true;
+    KyivStats.add('dishwasher', { dishes: Math.max(0, o.items | 0), runs: 1 });
+  }
+  // Idempotent: language toggle on the over screen must not skip a level.
+  if (o.win && !game.levelAdvanced) {
+    game.levelAdvanced = true;
+    level = (game.level || level) + 1;
+    try { localStorage.setItem(LEVEL_KEY, String(level)); } catch (e) {}
+  }
+  if (!dishHoldAck) {
+    $('overlay').classList.add('hidden');
+    const zsu = document.querySelector('[data-zsu-donate]');
+    if (zsu) zsu.hidden = true;
+    if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(false);
+    if (window.KyivResultHold) {
+      if (!KyivResultHold.active()) {
+        KyivResultHold.show({
+          lang,
+          onNext: () => { dishHoldAck = true; revealOver(); },
+        });
+      }
+      return;
+    }
+    dishHoldAck = true;
+  }
+  revealOver();
+}
+
 function startGame(nextLevel) {
+  dishHoldAck = false;
+  if (window.KyivResultHold) KyivResultHold.hide();
   if (typeof nextLevel === 'number') level = nextLevel;
   try { localStorage.setItem(LEVEL_KEY, String(level)); } catch (e) {}
   game = createGame(level);
@@ -476,8 +502,12 @@ $('lang').addEventListener('click', () => {
   lang = lang === 'ua' ? 'en' : 'ua';
   localStorage.setItem('dishwasher-lang', lang);
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
+  if (window.KyivResultHold) KyivResultHold.setLang(lang);
   if (!game.started) showStart();
-  else if (game.over) showOver();
+  else if (game.over) {
+    if (dishHoldAck) revealOver();
+    else showOver();
+  }
   else {
     $('pauseTitle').textContent = T[lang].pause;
     $('pauseBody').textContent = T[lang].pauseBody;

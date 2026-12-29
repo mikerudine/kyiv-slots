@@ -296,6 +296,12 @@
 
   let statsLogged = false;
 
+  function revealResult() {
+    overlayMode = 'over';
+    showOverlay();
+    updateHud();
+  }
+
   function endGame() {
     over = true;
     running = false;
@@ -305,8 +311,11 @@
       statsLogged = true;
       KyivStats.add('tetris', { lines: Math.max(0, lines | 0), runs: 1 });
     }
-    showOverlay();
+    hideOverlay();
     updateHud();
+    draw();
+    if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealResult });
+    else revealResult();
   }
 
   function setPhase(next) {
@@ -322,6 +331,7 @@
   }
 
   function showDicePhase() {
+    if (window.KyivResultHold) KyivResultHold.hide();
     running = false;
     paused = false;
     over = false;
@@ -675,6 +685,13 @@
     if (phase !== 'play') return;
     if (e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) return;
     const inOverlay = !$('overlay').classList.contains('hidden');
+    if (window.KyivResultHold && KyivResultHold.active()) {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        document.getElementById('kyivResultHoldBtn')?.click();
+      }
+      return;
+    }
     if (inOverlay) {
       if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startFromOverlay(); }
       return;
@@ -742,6 +759,7 @@
   function applyLang() {
     updateHud(true);
     if (window.__dicePhase) window.__dicePhase.setLang(lang);
+    if (window.KyivResultHold) KyivResultHold.setLang(lang);
     if (!$('overlay').classList.contains('hidden')) showOverlay();
     if (phase === 'play') {
       computeMetrics();

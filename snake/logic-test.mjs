@@ -11,8 +11,9 @@ assert.equal(hourLabel(0), '00–01');
 assert.equal(hourLabel(23), '23–24');
 assert.equal(Array.from({ length: ROWS }, (_, r) => hourLabel(r)).length, 24);
 
-assert.equal(tickMs(0), TICK_START_MS);
-assert.ok(tickMs(8) < tickMs(0));
+assert.equal(tickMs(START_LEN), TICK_START_MS);
+assert.ok(tickMs(START_LEN + 1) < tickMs(START_LEN));
+assert.ok(tickMs(START_LEN + 5) < tickMs(START_LEN + 1));
 assert.equal(tickMs(999), TICK_MIN_MS);
 
 {
@@ -57,6 +58,7 @@ assert.equal(tickMs(999), TICK_MIN_MS);
   step(g, () => 0);
   assert.equal(g.score, 1);
   assert.equal(g.snake.length, before + 1);
+  assert.ok(tickMs(g.snake.length) < tickMs(before));
   assert.ok(g.food);
   assert.notEqual(g.food.r + ',' + g.food.c, g.snake[0].r + ',' + g.snake[0].c);
 }

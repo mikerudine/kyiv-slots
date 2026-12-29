@@ -296,15 +296,11 @@
     ui();
   }
 
-  function gameOver() {
-    state.over = true;
-    hideNextBtn();
-    stopAirAlert();
+  let coloringHoldAck = false;
+
+  function revealColoringOver() {
+    coloringHoldAck = true;
     const { total, avg, bonus } = scoreTotals();
-    if (!state.statsLogged && window.KyivStats) {
-      state.statsLogged = true;
-      KyivStats.add('coloring', { coverage: Math.max(0, total | 0), runs: 1 });
-    }
     overlay(
       T[lang].overT,
       T[lang].overB,
@@ -312,6 +308,21 @@
       T[lang].score(total, avg, bonus),
       true
     );
+  }
+
+  function gameOver() {
+    state.over = true;
+    coloringHoldAck = false;
+    hideNextBtn();
+    stopAirAlert();
+    const { total, avg, bonus } = scoreTotals();
+    if (!state.statsLogged && window.KyivStats) {
+      state.statsLogged = true;
+      KyivStats.add('coloring', { coverage: Math.max(0, total | 0), runs: 1 });
+    }
+    hideOverlay();
+    if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealColoringOver });
+    else revealColoringOver();
   }
 
   function overlay(title, body, btn, stats, showZsu) {
@@ -902,6 +913,8 @@
   }, { passive: false });
 
   $('oBtn').onclick = () => {
+    coloringHoldAck = false;
+    if (window.KyivResultHold) KyivResultHold.hide();
     hideOverlay();
     newRun();
     paused = false;
@@ -920,10 +933,10 @@
     localStorage.setItem('coloring-lang', lang);
     renderPalette();
     ui();
+    if (window.KyivResultHold) KyivResultHold.setLang(lang);
     if (!$('overlay').classList.contains('hidden')) {
       if (state && state.over) {
-        const { total, avg, bonus } = scoreTotals();
-        overlay(T[lang].overT, T[lang].overB, T[lang].again, T[lang].score(total, avg, bonus), true);
+        revealColoringOver();
       } else {
         overlay(T[lang].startT, T[lang].startB, T[lang].go, null, false);
       }

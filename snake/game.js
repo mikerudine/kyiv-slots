@@ -37,7 +37,7 @@ const T = {
     legendQueues: 'колонки = черги 1.1–5.2',
     legendHours: 'рядки = години 00–24',
     corner: 'Час/Гр.',
-    hint: 'Свайп або стрілки / WASD. Збирай жовті години зі світлом. Сірі з блискавкою — темрява, по них можна повзати. Стіна або власний хвіст — кінець. P — пауза.',
+    hint: 'Свайп або стрілки / WASD. Збирай жовті години зі світлом. Сірі з блискавкою — темрява, по них можна повзати. Що довший хвіст — то швидше змійка. Стіна або власний хвіст — кінець. P — пауза.',
     start: 'Змійка світла',
     startB: 'Класична змійка на графіку черг: рядки — години, колонки — черги. Поле заповнене блоками без світла. Збирай блоки, де світло увімкнене.',
     go: 'Грати',
@@ -62,7 +62,7 @@ const T = {
     legendQueues: 'columns = queues 1.1–5.2',
     legendHours: 'rows = hours 00–24',
     corner: 'Time/Q.',
-    hint: 'Swipe or arrows / WASD. Collect yellow hours with power on. Grey bolted cells are dark — you can crawl over them. Wall or your own tail ends the run. P pauses.',
+    hint: 'Swipe or arrows / WASD. Collect yellow hours with power on. Grey bolted cells are dark — you can crawl over them. The longer the tail, the faster the snake. Wall or your own tail ends the run. P pauses.',
     start: 'Light snake',
     startB: 'Classic snake on the queue timetable: rows are hours, columns are queues. The board is filled with power-off blocks. Collect the blocks where the lights are on.',
     go: 'Play',
@@ -344,6 +344,12 @@ function logStats() {
   if (window.KyivStats) KyivStats.add('snake', { lights: Math.max(0, game.score | 0), runs: 1 });
 }
 
+function revealResult() {
+  overlayMode = won ? 'win' : 'over';
+  showOverlay();
+  updateHud();
+}
+
 function endRun(didWin) {
   over = true;
   won = !!didWin;
@@ -352,11 +358,18 @@ function endRun(didWin) {
   saveBest();
   logStats();
   overlayMode = didWin ? 'win' : 'over';
-  showOverlay();
+  hideOverlay();
   updateHud();
+  draw();
+  if (window.KyivResultHold) {
+    KyivResultHold.show({ lang, onNext: revealResult });
+  } else {
+    revealResult();
+  }
 }
 
 function resetGame() {
+  if (window.KyivResultHold) KyivResultHold.hide();
   statsLogged = false;
   game = createGame();
   over = false;
@@ -416,7 +429,7 @@ function frame(ts) {
   const dt = Math.min(50, ts - lastTs);
   lastTs = ts;
   dropAcc += dt;
-  const stepMs = tickMs(game.score);
+  const stepMs = tickMs(game.snake.length);
   while (dropAcc >= stepMs) {
     dropAcc -= stepMs;
     tick();
@@ -427,6 +440,13 @@ function frame(ts) {
 
 function onKey(e) {
   const inOverlay = !$('overlay').classList.contains('hidden');
+  if (window.KyivResultHold && KyivResultHold.active()) {
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      document.getElementById('kyivResultHoldBtn')?.click();
+    }
+    return;
+  }
   if (inOverlay) {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startFromOverlay(); }
     return;
@@ -474,6 +494,7 @@ $('pad').addEventListener('pointerdown', (e) => {
 
 function applyLang() {
   updateHud(true);
+  if (window.KyivResultHold) KyivResultHold.setLang(lang);
   if (!$('overlay').classList.contains('hidden')) showOverlay();
   computeMetrics();
   draw();
@@ -504,7 +525,7 @@ window.__snake = {
   ROWS, COLS, QUEUES,
   state: () => ({
     running, paused, over, won, best,
-    tickMs: tickMs(game.score),
+    tickMs: tickMs(game.snake.length),
     game: cloneState(game),
     metrics: { ...metrics },
     hourLabels: Array.from({ length: ROWS }, (_, r) => hourLabel(r)),

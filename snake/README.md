@@ -6,6 +6,7 @@ Classic Snake on the same **24×10** outage-queue schedule as Tetris.
 - Background blocks = **power off** (grey + crossed bolt).
 - Food blocks = **power on** (dark cell + yellow bolt). Collecting one grows the snake and lights a new hour.
 - Rules: move, grow, wall / self collision, score, best, pause, game over, win by filling the board.
+- Speed: classic ramp — each extra tail cell makes the snake faster, down to a floor delay.
 - Controls: board swipe, on-screen pad, keyboard arrows / WASD / P.
 - UA/EN, ☰ Menu. No live outage data.
 - Logic: `logic.mjs`. Test API: `window.__snake`. Unit checks: `node snake/logic-test.mjs`.

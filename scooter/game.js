@@ -69,6 +69,7 @@
   let running = false, dead = false, paused = false;
   let time = 0, distance = 0, score = 0, lives = START_LIVES;
   let statsLogged = false;
+  let scooterResultAck = false;
   let invuln = 0, shake = 0, coyote = 0;
   let input = { accel: false, brake: false, jump: false, jumpBuffered: 0 };
 
@@ -100,9 +101,11 @@
       document.getElementById('oTitle').textContent = dead ? L.overTitle : L.overlayTitle;
       document.getElementById('oBody').textContent = dead ? L.overBody(distance, score) : L.overlayBody;
       document.getElementById('oBtn').textContent = dead ? L.again : L.start;
-      if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(dead);
-      if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(dead);
+      const showEnd = dead && scooterResultAck;
+      if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(showEnd);
+      if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(showEnd);
     }
+    if (window.KyivResultHold) KyivResultHold.setLang(lang);
   }
   document.getElementById('lang').addEventListener('click', () => {
     lang = lang === 'ua' ? 'en' : 'ua';
@@ -293,19 +296,30 @@
     if (lives <= 0) gameOver();
   }
 
+  function revealScooterOver() {
+    scooterResultAck = true;
+    document.getElementById('overlay').classList.remove('hidden');
+    applyLang();
+  }
+
   function gameOver() {
     running = false; dead = true; paused = false;
+    scooterResultAck = false;
     pauseOverlay.classList.remove('show');
     if (!statsLogged && window.KyivStats) {
       statsLogged = true;
       KyivStats.add('scooter', { meters: Math.max(0, Math.round(distance)), runs: 1 });
     }
+    document.getElementById('overlay').classList.add('hidden');
     syncPauseBtn(); applyLang();
-    document.getElementById('overlay').classList.remove('hidden');
+    if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealScooterOver });
+    else revealScooterOver();
   }
 
   function resetGame() {
     statsLogged = false;
+    scooterResultAck = false;
+    if (window.KyivResultHold) KyivResultHold.hide();
     running = false; dead = false; paused = false;
     pauseOverlay.classList.remove('show');
     time = 0; distance = 0; score = 0; lives = START_LIVES;
@@ -966,6 +980,13 @@
       input.jump = true; input.jumpBuffered = 0.16; e.preventDefault();
     }
     if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); e.preventDefault(); }
+    if (window.KyivResultHold && KyivResultHold.active()) {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        document.getElementById('kyivResultHoldBtn')?.click();
+      }
+      return;
+    }
     if (e.code === 'Enter' && !running) document.getElementById('oBtn').click();
   });
   window.addEventListener('keyup', (e) => {

@@ -460,6 +460,7 @@ function applyLang() {
   els.lang.textContent = lang.toUpperCase();
   document.documentElement.lang = lang === 'ua' ? 'uk' : 'en';
   if (typeof setGameNavLang === 'function') setGameNavLang(lang);
+  if (window.KyivResultHold) KyivResultHold.setLang(lang);
   els.pauseTitle.textContent = L.pause;
   els.pauseBody.textContent = L.pauseBody;
   if (els.arrowStartLab) els.arrowStartLab.textContent = L.arrowStart;
@@ -523,8 +524,32 @@ function refreshHud() {
   els.pauseBtn.classList.toggle('hidden', !state.started || state.over || transitioning);
 }
 
+let metroHoldAck = false;
+
+function isMetroFinalResult() {
+  if (!state.started || !state.over) return false;
+  if (!state.won) return true;
+  return clearKind(state) === 'final';
+}
+
 function showOverlay() {
   const L = t();
+  if (isMetroFinalResult() && !metroHoldAck) {
+    hideOverlay();
+    if (typeof setZsuDonateVisible === 'function') {
+      try { setZsuDonateVisible(false); } catch (_) {}
+    }
+    if (window.KyivResultHold) {
+      if (!KyivResultHold.active()) {
+        KyivResultHold.show({
+          lang,
+          onNext: () => { metroHoldAck = true; showOverlay(); },
+        });
+      }
+      return;
+    }
+    metroHoldAck = true;
+  }
   els.overlay.classList.remove('hidden');
   hideFlash();
   els.oBtn.disabled = wheelSpinning;
@@ -608,6 +633,8 @@ function hideOverlay() {
 }
 
 function beginState(next, { autoStart = true } = {}) {
+  metroHoldAck = false;
+  if (window.KyivResultHold) KyivResultHold.hide();
   state = next;
   doorOpen = 0;
   drag = null;
@@ -883,6 +910,8 @@ els.oBtn.addEventListener('click', () => {
   else if (mode === 'back') beginState(reverseJourney(state));
   else {
     // New route → back to fortune wheel
+    metroHoldAck = false;
+    if (window.KyivResultHold) KyivResultHold.hide();
     state = createGame();
     doorOpen = 0;
     resetWheelUi();
@@ -925,6 +954,8 @@ requestAnimationFrame(loop);
 window.__metro = {
   state: () => state,
   reset: () => {
+    metroHoldAck = false;
+    if (window.KyivResultHold) KyivResultHold.hide();
     state = createGame();
     doorOpen = 0;
     resetWheelUi();

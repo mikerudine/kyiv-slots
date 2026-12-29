@@ -142,9 +142,11 @@
         againBtn.disabled = slotSpinning;
       }
       syncSlotMachineUI();
-      if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(dead);
-      if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(dead);
+      const showEnd = dead && dogwalkResultAck;
+      if (typeof setZsuDonateVisible === 'function') setZsuDonateVisible(showEnd);
+      if (typeof setGameNavToMenuVisible === 'function') setGameNavToMenuVisible(showEnd);
     }
+    if (window.KyivResultHold) KyivResultHold.setLang(lang);
     refreshSlotPhaseChip();
     document.querySelectorAll('.notif').forEach((el) => {
       el.querySelector('.app').textContent = L.notifApp;
@@ -172,6 +174,7 @@
   let distance = 0, score = 0, lives = START_LIVES;
   let statsLogged = false;
   let running = false, dead = false, invuln = 0, shake = 0;
+  let dogwalkResultAck = false;
   let spawnAcc = 0, notifAcc = 0, notifRate = 6.5;
   const sfxDog = window.KyivSfx && KyivSfx.load
     ? KyivSfx.load('audio/dog.mp3', { volume: 0.55 })
@@ -798,18 +801,28 @@
     }
   }
 
+  function revealDogwalkOver() {
+    dogwalkResultAck = true;
+    document.getElementById('overlay').classList.remove('hidden');
+    document.getElementById('slotMachine').hidden = true;
+    applyLang();
+  }
+
   function gameOver() {
     running = false; dead = true; paused = false; hidePauseUI();
+    dogwalkResultAck = false;
     syncGeneratorSfx(false);
     stopWeather(); clearLensSplats(); skyFx = []; syncPauseBtn();
     document.getElementById('slotPhaseChip').classList.remove('show');
-    document.getElementById('overlay').classList.remove('hidden');
-    document.getElementById('slotMachine').hidden = true; // hide bandit under game-over copy
+    document.getElementById('overlay').classList.add('hidden');
+    document.getElementById('slotMachine').hidden = true;
     if (!statsLogged && window.KyivStats) {
       statsLogged = true;
       KyivStats.add('dogwalk', { meters: Math.max(0, Math.round(distance)), runs: 1 });
     }
     applyLang();
+    if (window.KyivResultHold) KyivResultHold.show({ lang, onNext: revealDogwalkOver });
+    else revealDogwalkOver();
   }
 
   function hit() {
@@ -1143,6 +1156,13 @@
   window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') { tryLane(-1); e.preventDefault(); }
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { tryLane(1); e.preventDefault(); }
+    if (window.KyivResultHold && KyivResultHold.active()) {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        document.getElementById('kyivResultHoldBtn')?.click();
+      }
+      return;
+    }
     if ((e.code === 'Space' || e.code === 'Enter') && !running) document.getElementById('oBtn').click();
     if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); e.preventDefault(); }
   });
@@ -1166,6 +1186,8 @@
     if (dead) {
       // Replay: back to bandit spin
       dead = false;
+      dogwalkResultAck = false;
+      if (window.KyivResultHold) KyivResultHold.hide();
       resetSlotUI();
       applyLang();
       syncSlotMachineUI();
