@@ -104,7 +104,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#141c2c;color:#111}
     "laundry dishwasher dishwasher"
     "commute commute coloring"
     "mines tetris merge"
-    "snake snake snake";
+    "snake snake dispatch";
   grid-template-rows:1.4fr .95fr .95fr .95fr .95fr .8fr;
   gap:6px;
   padding:6px;
@@ -279,6 +279,15 @@ a.panel[data-id=snake] img{object-position:50% 48%}
 a.panel[data-id=snake] .label{left:4%;bottom:10%;right:auto;top:auto}
 a.panel[data-id=snake] .sfx{left:auto;right:4%;top:10%;bottom:auto;transform:rotate(8deg);color:#ffe566}
 
+a.panel[data-id=dispatch]{
+  grid-area:dispatch;
+  --poly:polygon(0% 0%,100% 10%,100% 92%,0% 100%);
+  --poly-in:polygon(1.8% 2.2%,98.2% 11.5%,98.2% 90%,1.8% 97.5%);
+}
+a.panel[data-id=dispatch] img{object-position:50% 48%}
+a.panel[data-id=dispatch] .label{right:4%;bottom:10%;left:auto;top:auto}
+a.panel[data-id=dispatch] .sfx{left:5%;top:12%;right:auto;bottom:auto;transform:rotate(-7deg);color:#ffe566}
+
 @media (min-width:700px){
   a.panel .label{font-size:15px;max-width:220px;padding:5px 8px;border-width:3px;box-shadow:2px 2px 0 #111}
   a.panel[data-id=dogwalk] .label{max-width:300px;font-size:18px}
@@ -343,6 +352,9 @@ const G=[
   {id:'snake',h:'../snake/',art:'snake',sfx:'ШШШ!',bubble:'caption',pts:'0,10 100,0 100,100 0,90',
     ua:['Змійка світла','Збирай години зі світлом на графіку черг'],
     en:['Light snake','Collect powered hours on the queue schedule']},
+  {id:'dispatch',h:'../dispatch/',art:'dispatch',sfx:'КЛАЦ!',bubble:'caption',pts:'0,0 100,10 100,92 0,100',
+    ua:['Диспетчерська','Розплутай дроти й зроби світло в домах порівну'],
+    en:['Dispatch desk','Untangle the cables and even out the house lights']},
 ];
 const T={
   ua:{h:'Один день у Києві',sub:'Обери гру!',stats:'Підсумки'},

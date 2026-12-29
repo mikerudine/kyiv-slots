@@ -122,6 +122,13 @@
       ua: function (n) { return 'зібрав ' + fmt(n) + ' ' + pluralUa(n, 'годину', 'години', 'годин') + ' світла змійкою'; },
       en: function (n) { return 'collected ' + fmt(n) + ' powered hour' + (n === 1 ? '' : 's') + ' with the snake'; },
     },
+    {
+      id: 'dispatch.nights',
+      game: 'dispatch',
+      metric: 'nights',
+      ua: function (n) { return 'пережив ' + fmt(n) + ' ' + pluralUa(n, 'ніч', 'ночі', 'ночей') + ' у диспетчерській'; },
+      en: function (n) { return 'survived ' + fmt(n) + ' night' + (n === 1 ? '' : 's') + ' on the dispatch desk'; },
+    },
   ];
 
   function fmt(n) {

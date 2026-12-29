@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <rect width="1024" height="768" fill="#1a2744"/>
+  <rect x="0" y="0" width="1024" height="768" fill="#243656"/>
+  <g fill="#31486e">
+    <circle cx="80" cy="70" r="2"/><circle cx="140" cy="40" r="1.5"/><circle cx="900" cy="50" r="2"/>
+    <circle cx="760" cy="90" r="1.5"/><circle cx="980" cy="120" r="2"/>
+  </g>
+  <path d="M0 168 C 180 148, 360 188, 540 160 C 720 132, 860 176, 1024 150 L 1024 0 L 0 0 Z" fill="#152238"/>
+  <g fill="#f4d35e" opacity=".85">
+    <rect x="70" y="118" width="8" height="10"/><rect x="118" y="108" width="8" height="10"/>
+    <rect x="860" y="112" width="8" height="10"/><rect x="910" y="124" width="8" height="10"/>
+  </g>
+  <g fill="none" stroke="#c9843a" stroke-width="7" stroke-linecap="round">
+    <path d="M150 250 C 220 360, 80 430, 250 500"/>
+    <path d="M300 250 C 180 370, 430 420, 250 500"/>
+    <path d="M450 250 C 520 340, 300 430, 500 500"/>
+    <path d="M600 250 C 470 360, 700 430, 500 500"/>
+    <path d="M750 250 C 860 350, 620 440, 760 500"/>
+    <path d="M900 250 C 760 360, 980 430, 760 500"/>
+    <path d="M250 560 C 180 620, 90 640, 140 700"/>
+    <path d="M250 560 C 340 630, 300 660, 360 700"/>
+    <path d="M500 560 C 430 630, 500 660, 580 700"/>
+    <path d="M760 560 C 700 630, 820 660, 860 700"/>
+    <path d="M500 560 C 620 620, 200 650, 140 700"/>
+    <path d="M760 560 C 640 630, 700 670, 580 700"/>
+  </g>
+  <g stroke="#111" stroke-width="5">
+    <g transform="translate(150 230)"><rect x="-42" y="-28" width="84" height="70" fill="#4b5d78"/><polygon points="-48,-28 0,-58 48,-28" fill="#2c3b55"/><g fill="#ffe566"><rect x="-26" y="-14" width="16" height="14"/><rect x="10" y="-14" width="16" height="14"/><rect x="-26" y="10" width="16" height="14"/><rect x="10" y="10" width="16" height="14"/></g></g>
+    <g transform="translate(300 230)"><rect x="-42" y="-28" width="84" height="70" fill="#4b5d78"/><polygon points="-48,-28 0,-58 48,-28" fill="#2c3b55"/><g fill="#ffe566"><rect x="-26" y="-14" width="16" height="14"/><rect x="10" y="-14" width="16" height="14"/><rect x="-26" y="10" width="16" height="14"/><rect x="10" y="10" width="16" height="14"/></g></g>
+    <g transform="translate(450 230)"><rect x="-42" y="-28" width="84" height="70" fill="#4b5d78"/><polygon points="-48,-28 0,-58 48,-28" fill="#2c3b55"/><g fill="#e8c24a"><rect x="-26" y="-14" width="16" height="14"/><rect x="10" y="-14" width="16" height="14"/><rect x="-26" y="10" width="16" height="14"/><rect x="10" y="10" width="16" height="14"/></g></g>
+    <g transform="translate(600 230)"><rect x="-42" y="-28" width="84" height="70" fill="#4b5d78"/><polygon points="-48,-28 0,-58 48,-28" fill="#2c3b55"/><g fill="#ffe566"><rect x="-26" y="-14" width="16" height="14"/><rect x="10" y="-14" width="16" height="14"/><rect x="-26" y="10" width="16" height="14"/><rect x="10" y="10" width="16" height="14"/></g></g>
+    <g transform="translate(750 230)"><rect x="-42" y="-28" width="84" height="70" fill="#4b5d78"/><polygon points="-48,-28 0,-58 48,-28" fill="#2c3b55"/><g fill="#c9a227"><rect x="-26" y="-14" width="16" height="14"/><rect x="10" y="-14" width="16" height="14"/><rect x="-26" y="10" width="16" height="14"/><rect x="10" y="10" width="16" height="14"/></g></g>
+    <g transform="translate(900 230)"><rect x="-42" y="-28" width="84" height="70" fill="#4b5d78"/><polygon points="-48,-28 0,-58 48,-28" fill="#2c3b55"/><g fill="#ffe566"><rect x="-26" y="-14" width="16" height="14"/><rect x="10" y="-14" width="16" height="14"/><rect x="-26" y="10" width="16" height="14"/><rect x="10" y="10" width="16" height="14"/></g></g>
+    <g transform="translate(250 520)"><rect x="-58" y="-36" width="116" height="72" rx="8" fill="#5b6b82"/><circle cx="-18" cy="0" r="16" fill="none" stroke="#ffe566" stroke-width="6"/><circle cx="18" cy="0" r="16" fill="none" stroke="#ffe566" stroke-width="6"/></g>
+    <g transform="translate(500 520)"><rect x="-58" y="-36" width="116" height="72" rx="8" fill="#5b6b82"/><circle cx="-18" cy="0" r="16" fill="none" stroke="#ffe566" stroke-width="6"/><circle cx="18" cy="0" r="16" fill="none" stroke="#ffe566" stroke-width="6"/></g>
+    <g transform="translate(760 520)"><rect x="-58" y="-36" width="116" height="72" rx="8" fill="#3a4558"/><circle cx="-18" cy="0" r="16" fill="none" stroke="#7b8798" stroke-width="6"/><circle cx="18" cy="0" r="16" fill="none" stroke="#7b8798" stroke-width="6"/></g>
+    <g transform="translate(140 700)"><rect x="-48" y="-28" width="96" height="52" fill="#3f4d3a"/><rect x="-16" y="-58" width="32" height="30" fill="#3f4d3a"/></g>
+    <g transform="translate(360 700)"><rect x="-48" y="-28" width="96" height="52" fill="#7c5a12"/><rect x="-16" y="-58" width="32" height="30" fill="#7c5a12"/></g>
+    <g transform="translate(580 700)"><rect x="-48" y="-28" width="96" height="52" fill="#3f4d3a"/><rect x="-16" y="-58" width="32" height="30" fill="#3f4d3a"/></g>
+    <g transform="translate(860 700)"><rect x="-48" y="-28" width="96" height="52" fill="#2a3140"/><rect x="-16" y="-58" width="32" height="30" fill="#2a3140"/></g>
+  </g>
+</svg>

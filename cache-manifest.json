@@ -1,5 +1,5 @@
 {
-  "version": 37,
+  "version": 38,
   "updatedHint": "App refreshes this list when online; bundled copy is the fallback.",
   "files": [
     "cache-manifest.json",
@@ -8,6 +8,9 @@
     "coloring/game.js",
     "coloring/grid.json",
     "coloring/index.html",
+    "dispatch/game.js",
+    "dispatch/index.html",
+    "dispatch/logic.mjs",
     "coloring/map.json",
     "commute/game.js",
     "commute/index.html",
@@ -34,6 +37,8 @@
     "menu/assets/comic/commute.webp",
     "menu/assets/comic/dice-600.webp",
     "menu/assets/comic/dice.webp",
+    "menu/assets/comic/dispatch-600.webp",
+    "menu/assets/comic/dispatch.webp",
     "menu/assets/comic/dishwasher-600.webp",
     "menu/assets/comic/dishwasher.webp",
     "menu/assets/comic/laundry-600.webp",

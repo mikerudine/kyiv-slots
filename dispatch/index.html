@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Диспетчерська · One Day in Kyiv</title>
+<link rel="stylesheet" href="../shared/zsu-donate.css">
+<link rel="stylesheet" href="../shared/result-hold.css">
+<link rel="stylesheet" href="../shared/game-nav.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0d1118;color:#e8edf5}
+#wrap{
+  margin:0 auto;max-width:560px;height:100dvh;max-height:100dvh;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:8px;overflow:hidden;background:#121821;
+}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+header a.game-nav{flex:none}
+header .spacer{flex:1;min-width:0}
+#lang{border:0;border-radius:999px;font-weight:800;padding:7px 11px;font-size:12px;min-height:36px;min-width:40px;cursor:pointer;background:#2a3344;color:#f2f5fa}
+#hud{display:flex;gap:6px;flex:none}
+.stat{flex:1;background:#1a2230;border:1px solid #2e384a;border-radius:10px;padding:6px 8px;font-size:10px;font-weight:700;color:#c9d2e0;display:flex;flex-direction:column;gap:2px;line-height:1.15}
+.stat b{font-variant-numeric:tabular-nums;font-size:15px;color:#f2f5fa}
+#alertBar{display:none;flex:none;background:#7f1d1d;color:#fee2e2;border:1px solid #111;border-radius:10px;font-weight:900;font-size:13px;padding:7px 10px}
+#alertBar.show{display:block}
+#boardCard{background:#0f141c;border:1px solid #2a3344;border-radius:10px;overflow:hidden;flex:1 1 0;min-height:0;touch-action:none}
+#board{display:block;width:100%;height:100%;touch-action:none}
+#hint{flex:none;margin:0;font-size:12px;line-height:1.35;color:#a7b1c2;min-height:32px}
+#actions{display:flex;gap:8px;flex:none}
+#actions button{flex:1;border:0;border-radius:12px;font-weight:900;font-size:14px;padding:11px 10px;min-height:44px;cursor:pointer}
+#alarmBtn{background:#f5c518;color:#121821}
+#nextBtn{background:#86efac;color:#052e16}
+#alarmBtn:disabled,#nextBtn:disabled{opacity:.4;cursor:default}
+.ov{position:fixed;inset:0;background:#0d1118cc;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));z-index:20}
+.ov.hidden{display:none}
+.panel{background:#1a2230;border:1px solid #2e384a;border-radius:16px;padding:18px 16px;max-width:360px;width:100%;max-height:100%;overflow:auto}
+.panel h2{margin:0 0 10px;font-size:20px;color:#f2f5fa}
+.panel p{margin:0 0 14px;font-size:14px;line-height:1.45;color:#a7b1c2;white-space:pre-line}
+.panel button{border:0;border-radius:999px;background:#f5c518;color:#121821;font-weight:900;font-size:15px;padding:12px 22px;width:100%;min-height:44px;cursor:pointer}
+.panel a.game-nav-to-menu{border:1.5px solid #3a4558;border-radius:999px;background:#2a3344;color:#f2f5fa;font-weight:900;font-size:15px;padding:12px 22px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <a href="../menu/" id="menu" class="game-nav" data-game-nav>≡ Меню</a>
+    <span class="spacer" aria-hidden="true"></span>
+    <button id="lang" type="button">UA</button>
+  </header>
+  <div id="hud">
+    <div class="stat"><span id="waveLbl">хвиля</span><b id="waveVal">0/3</b></div>
+    <div class="stat"><span id="powLbl">мережа</span><b id="powVal">24</b></div>
+    <div class="stat"><span id="sprLbl">розкид</span><b id="sprVal">0</b></div>
+  </div>
+  <div id="alertBar">Повітряна тривога</div>
+  <div id="boardCard"><canvas id="board" width="360" height="560" aria-label="dispatch board"></canvas></div>
+  <p id="hint"></p>
+  <div id="actions">
+    <button type="button" id="alarmBtn">Тривога</button>
+    <button type="button" id="nextBtn" disabled>Далі</button>
+  </div>
+</div>
+<div class="ov" id="overlay">
+  <div class="panel">
+    <h2 id="oTitle"></h2>
+    <p id="oBody"></p>
+    <a class="zsu-donate zsu-block" data-zsu-donate hidden href="https://www.sternenkofund.org/donate" target="_blank" rel="noopener noreferrer">Підтримати ЗСУ</a>
+    <div class="game-nav-actions">
+      <button type="button" id="oBtn"></button>
+      <a href="../menu/" class="game-nav-to-menu" data-game-nav-to-menu hidden>В меню</a>
+    </div>
+  </div>
+</div>
+<script src="../shared/zsu-donate.js"></script>
+<script src="../shared/result-hold.js"></script>
+<script src="../shared/no-zoom.js"></script>
+<script src="../shared/game-nav.js"></script>
+<script src="../shared/stats.js"></script>
+<script src="../shared/music.js" data-track="audio/loop-3.mp3"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
