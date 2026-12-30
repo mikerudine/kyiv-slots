@@ -2,7 +2,7 @@
 import {
   createGame, nextLevel, nextDistrictSeed, compute, isBalanced,
   setPlantDist, setHouseDist, startAlarm, cloneState, rngFor,
-  powerLimit, canSolve,
+  powerLimit, canSolve, findSolution,
 } from './logic.mjs';
 
 const LANG_KEY = 'dispatch-lang';
@@ -17,6 +17,7 @@ const T = {
     alert: 'Повітряна тривога',
     alarmWord: 'ТРИВОГА',
     began: 'Почали',
+    give: 'Здаюсь',
     next: 'Далі',
     start: 'Диспетчерська',
     startB: 'Перші два райони менші: 2–4 станції, 2–4 розподільники, 4–6 будинків. Далі район більший: 4–6 станцій, 4–6 розподільників, 8–12 будинків у два ряди ялинкою. Наступний район готується заздалегідь, поки ти розбираєш поточний. Після тривоги лишається щонайменше два розподільники. Станція дає 2, 4, 5 або 6. Приватному дому треба 2, пʼятиповерхівці 4, висотці 10. Розподільник ділить потужність порівну між своїми будинками, а відсоток — це скільки будинок отримав від своєї потреби. 1 приватному дому це 50%, висотці — 10%. Ці частки мають зійтися в межах 10%. На розподільнику видно навантаження і межу. Поки живий ще один розподільник, один ящик не може взяти всю потужність і не може заживити всі будинки. Тисни «Почали» — буде тривога, і розклад зміниться.',
@@ -31,6 +32,7 @@ const T = {
     hintHouses: 'Цей розподільник уже живить стільки будинків, скільки може. Поки живий інший, усі будинки на один ящик не повісити.',
     hintOver: 'Розподільник перевантажений. Розділи станції або будинки.',
     hintReady: 'Частки норми зійшлися. Тисни «Далі».',
+    hintShown: 'Ось як мало бути.',
     hintWin: 'Ніч пережита.',
   },
   en: {
@@ -41,6 +43,7 @@ const T = {
     alert: 'Air-raid alert',
     alarmWord: 'ALERT',
     began: 'Started',
+    give: 'Give up',
     next: 'Next',
     start: 'Dispatch desk',
     startB: 'The first two districts are smaller: 2–4 plants, 2–4 distributors, 4–6 buildings. Later districts are larger: 4–6 plants, 4–6 distributors, 8–12 buildings in two staggered rows. The next district is prepared in advance while you solve the current one. An alert always leaves at least two distributors. A plant gives 2, 4, 5, or 6. A private house needs 2, a five-story block 4, a tower 10. A distributor splits its power equally among its houses, and the percent is what that house received against what it needs. 1 to a private house is 50%, and 1 to a tower is 10%. Those shares must meet within 10%. Each distributor shows its load and its limit. While another distributor is live, one box cannot take all the power and cannot feed every house. Press Started: the alert hits, and the layout changes.',
@@ -55,6 +58,7 @@ const T = {
     hintHouses: 'That distributor already feeds every house it can. While another is live, all houses cannot hang on one box.',
     hintOver: 'A distributor is overloaded. Split the plants or the houses.',
     hintReady: 'The norm shares meet. Press Next.',
+    hintShown: 'This is how it should have been.',
     hintWin: 'Night survived.',
   },
 };
@@ -79,6 +83,7 @@ const districtWaiters = new Map();
 const readyDistricts = new Map();
 let prefetchChain = Promise.resolve();
 let advancing = false;
+let gaveUp = false;
 let metrics = null;
 let drag = null;
 let focus = null;
@@ -428,6 +433,8 @@ function updateHud() {
   $('sprLbl').textContent = LL.spread;
   $('alertBar').textContent = LL.alert;
   $('alarmBtn').textContent = LL.began;
+  $('giveBtn').textContent = gaveUp ? LL.next : LL.give;
+  $('giveBtn').classList.toggle('as-next', gaveUp);
   $('nextBtn').textContent = LL.next;
   $('blackoutWord').textContent = LL.alarmWord;
   const c = compute(game);
@@ -437,9 +444,14 @@ function updateHud() {
   $('alertBar').classList.toggle('show', game.phase === 'repair' || game.phase === 'alert');
   const balanced = isBalanced(game);
   $('alarmBtn').disabled = !(running && game.phase === 'calm');
-  $('nextBtn').disabled = !(running && game.phase === 'repair' && balanced);
+  $('giveBtn').disabled = gaveUp
+    ? !(running && game.phase === 'repair' && balanced)
+    : !(running && game.phase === 'repair' && !balanced);
+  $('nextBtn').hidden = gaveUp;
+  $('nextBtn').disabled = gaveUp || !(running && game.phase === 'repair' && balanced);
   if (!running) $('hint').textContent = LL.hintCalm;
   else if (game.phase === 'alert') $('hint').textContent = LL.hintAlert;
+  else if (gaveUp) $('hint').textContent = LL.hintShown;
   else if (fullHint === 'power') $('hint').textContent = LL.hintFull;
   else if (fullHint === 'house') $('hint').textContent = LL.hintHouses;
   else if (c.distOver.some(Boolean)) $('hint').textContent = LL.hintOver;
@@ -549,6 +561,7 @@ function resetGame() {
   pendingHit = null;
   nights = 0;
   advancing = false;
+  gaveUp = false;
   readyDistricts.clear();
   game = createGame();
   prefetchFrom(game);
@@ -614,10 +627,35 @@ function beginAlarm() {
   alertTimer = setTimeout(finishAlert, ALERT_MS);
 }
 
+function revealSolution() {
+  if (!running || gaveUp || game.phase !== 'repair' || isBalanced(game)) return;
+  const sol = findSolution(game);
+  if (!sol) return;
+  const shown = cloneState(game);
+  shown.plantTo = sol.plantTo.slice();
+  shown.houseTo = sol.houseTo.slice();
+  if (!isBalanced(shown)) return;
+  game.plantTo = shown.plantTo;
+  game.houseTo = shown.houseTo;
+  gaveUp = true;
+  drag = null;
+  focus = null;
+  fullHint = '';
+  updateHud();
+  draw();
+}
+
+function onGive() {
+  if (gaveUp) goNext();
+  else revealSolution();
+}
+
 function goNext() {
   if (!running || game.phase !== 'repair' || !isBalanced(game)) return;
-  nights += 1;
-  logNight();
+  if (!gaveUp) {
+    nights += 1;
+    logNight();
+  }
   game.phase = 'won';
   overlayMode = 'level';
   updateHud();
@@ -643,6 +681,7 @@ async function startNextDistrict() {
   drag = null;
   focus = null;
   fullHint = '';
+  gaveUp = false;
   overlayMode = 'play';
   running = true;
   advancing = false;
@@ -653,7 +692,7 @@ async function startNextDistrict() {
 }
 
 function onPointerDown(e) {
-  if (!running || overlayMode !== 'play' || game.phase === 'alert' || game.phase === 'won') return;
+  if (!running || overlayMode !== 'play' || gaveUp || game.phase === 'alert' || game.phase === 'won') return;
   e.preventDefault();
   boardCv.setPointerCapture(e.pointerId);
   const pos = eventPos(e);
@@ -719,6 +758,7 @@ $('overlay').onclick = (e) => {
   if (overlayMode === 'level' && e.target.id === 'overlay') startNextDistrict();
 };
 $('alarmBtn').onclick = beginAlarm;
+$('giveBtn').onclick = onGive;
 $('nextBtn').onclick = goNext;
 
 boardCv.addEventListener('pointerdown', onPointerDown);
@@ -734,11 +774,12 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 
 window.__dispatch = {
-  state: () => ({ running, overlayMode, nights, game: cloneState(game), lights: compute(game) }),
+  state: () => ({ running, overlayMode, nights, gaveUp, game: cloneState(game), lights: compute(game) }),
   start: () => { overlayMode = 'play'; resetGame(); },
   alarm: beginAlarm,
   finishAlert,
   next: goNext,
+  give: onGive,
   nextDistrict: startNextDistrict,
   setPlant: (p, d) => { setPlantDist(game, p, d); updateHud(); draw(); },
   setHouse: (h, d) => { setHouseDist(game, h, d); updateHud(); draw(); },

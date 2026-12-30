@@ -9,6 +9,7 @@ Night dispatcher puzzle for *One Day in Kyiv*.
 - Drag a house or plant onto another live distributor.
 - Each distributor shows incoming power against its limit. While two distributors are live, one box cannot take all the power and cannot feed every house. A rejected cable is an overload.
 - Press «Почали». The screen goes dark for two seconds with «Тривога», then a plant or distributor fails.
+- «Здаюсь» shows a wiring that balances the district, then the same button becomes «Далі».
 - Goal: every house lit, and the percent shares meet within 10 points. Houses are never hit.
 - After the night, the next district starts. Later nights do not add extra rules.
 - UA/EN, ☰ Menu. Logic: `logic.mjs`. Test API: `window.__dispatch`. Unit checks: `node dispatch/logic-test.mjs`.
