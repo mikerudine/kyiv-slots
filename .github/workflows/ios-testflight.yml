@@ -11,12 +11,6 @@ name: iOS TestFlight
 
 "on":
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios-testflight.yml"
 
 concurrency:
   group: ios-testflight

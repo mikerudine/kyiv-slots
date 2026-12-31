@@ -179,9 +179,11 @@ Pick one path.
 - [ ] Organizer → **Distribute App** → App Store Connect → Upload
 - [ ] Wait until build is **Ready to Submit** in TestFlight / App Store (processing 5–30+ min)
 
-### B. GitHub Actions → TestFlight
+### B. GitHub Actions → TestFlight (manual only)
 
 Workflow: [`.github/workflows/ios-testflight.yml`](../.github/workflows/ios-testflight.yml)
+
+Pushes to `main` do not start this workflow. Use it only if a local archive is unavailable.
 
 - [ ] Repo secrets set:
   - [ ] `APP_STORE_CONNECT_KEY_ID`
@@ -228,7 +230,7 @@ Workflow: [`.github/workflows/ios-testflight.yml`](../.github/workflows/ios-test
 | Change | New App Store build? |
 | --- | --- |
 | Games, copy, audio, `cache-manifest.json` on Pages | **No** — publish Pages; app refreshes online |
-| Native shell, icon, PrivacyInfo, bundle id, permissions | **Yes** — new archive / workflow |
+| Native shell, icon, PrivacyInfo, bundle id, permissions | **Yes** — new local archive |
 
 ---
 

@@ -33,18 +33,16 @@ its offline cache. After that, Airplane Mode still opens the last cached copy.
 ### Signing / TestFlight / App Store
 
 This project contains **no** certificates, provisioning profiles, or secrets.
-CI archives the shell on GitHub-hosted `macos-latest` runners and uploads the
-IPA to TestFlight with automatic signing via an App Store Connect API key.
+Release builds are archived and uploaded from the local Mac. GitHub Actions
+does **not** run on push.
 
-#### GitHub Actions → TestFlight
+#### GitHub Actions → TestFlight (manual only)
 
 Workflow: [`.github/workflows/ios-testflight.yml`](../.github/workflows/ios-testflight.yml)
 
 **Trigger manually:** GitHub → **Actions** → **iOS TestFlight** → **Run workflow**.
 
-It also runs on pushes to `main` that touch `ios/**` or that workflow file (not
-on ordinary game/content-only changes; GitHub Pages remains the content source
-of truth).
+Pushes to `main` do not start this workflow.
 
 **Repository secrets** (Settings → Secrets and variables → Actions). Use these
 exact names; paste the real values in the GitHub UI only — never commit them:
