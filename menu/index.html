@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+<script>
+if (window.KYIV_IOS_SHELL) document.documentElement.dataset.iosShell = '1';
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:,">
@@ -63,12 +66,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#141c2c;color:#111}
 .title-strip .chrome{
   display:inline-flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;
 }
-#stats,#lang{
+#stats,#lang,#store{
   appearance:none;border:3px solid #111;border-radius:0;background:#fff;color:#111;
   font:400 13px/1 'Russo One',sans-serif;padding:7px 11px;cursor:pointer;flex:none;
   box-shadow:2px 2px 0 #111;min-height:36px;text-decoration:none;display:inline-flex;align-items:center;
 }
-#stats:hover,#stats:focus-visible{background:#fff8c7}
+#stats:hover,#stats:focus-visible,#store:hover,#store:focus-visible{background:#fff8c7}
+html[data-ios-shell="1"] #store,#store[hidden]{display:none}
 /* Shared music.js chrome embeds next to #lang — match comic header */
 .title-strip .kyiv-chrome{gap:6px}
 .title-strip .kyiv-audio-btn{
@@ -83,7 +87,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#141c2c;color:#111}
 .title-strip .kyiv-audio-btn.is-off:focus-visible{background:#e2e8f0}
 @media (max-width:420px){
   .title-strip{padding:6px 8px;gap:4px}
-  #stats,#lang,.title-strip .kyiv-audio-btn{padding:5px 6px;font-size:11px;min-height:32px}
+  #stats,#lang,#store,.title-strip .kyiv-audio-btn{padding:5px 6px;font-size:11px;min-height:32px}
+}
+@media (max-width:560px){
+  html:not([data-ios-shell="1"]) .title-strip{flex-wrap:wrap;align-items:flex-start;padding:6px 8px;gap:6px}
+  html:not([data-ios-shell="1"]) .title-strip h1{flex:1 1 100%}
+  html:not([data-ios-shell="1"]) .title-strip .chrome{width:100%}
 }
 .pick{
   margin:0;padding:3px 10px 0;font-family:Neucha,sans-serif;font-size:12px;color:#333;flex:none;
@@ -307,6 +316,7 @@ a.panel[data-id=dispatch] .sfx{left:5%;top:12%;right:auto;bottom:auto;transform:
       <h1 id="h"></h1>
       <div class="chrome" aria-label="Controls">
         <a id="stats" href="../stats/">Підсумки</a>
+        <a id="store" href="https://apps.apple.com/app/id6833437365" target="_blank" rel="noopener noreferrer">App Store</a>
         <button type="button" id="lang">UA</button>
       </div>
     </div>
@@ -357,13 +367,14 @@ const G=[
     en:['Dispatch desk','Untangle the cables and even out the house lights']},
 ];
 const T={
-  ua:{h:'Один день у Києві',sub:'Обери гру!',stats:'Підсумки'},
-  en:{h:'One Day in Kyiv',sub:'Pick a game!',stats:'Totals'}
+  ua:{h:'Один день у Києві',sub:'Обери гру!',stats:'Підсумки',store:'App Store'},
+  en:{h:'One Day in Kyiv',sub:'Pick a game!',stats:'Totals',store:'App Store'}
 };
 let lang=localStorage.getItem('menu-lang')||'ua';
 const list=document.getElementById('list');
 const langBtn=document.getElementById('lang');
 const statsLink=document.getElementById('stats');
+const storeLink=document.getElementById('store');
 
 function render(){
   const L=T[lang];
@@ -373,6 +384,9 @@ function render(){
   langBtn.textContent=lang.toUpperCase();
   statsLink.textContent=L.stats;
   statsLink.setAttribute('aria-label',L.stats);
+  storeLink.textContent=L.store;
+  storeLink.setAttribute('aria-label',L.store);
+  storeLink.hidden=Boolean(window.KYIV_IOS_SHELL||document.documentElement.dataset.iosShell);
   list.innerHTML=G.map(g=>{
     const art=`assets/comic/${g.art}.webp`;
     const art600=`assets/comic/${g.art}-600.webp`;
